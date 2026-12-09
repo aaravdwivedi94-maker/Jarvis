@@ -10,16 +10,29 @@ main{max-width:600px;margin:auto;padding:16px;display:flex;flex-direction:column
 h1{margin:0;color:#5ad1ff}
 #log{flex:1}
 .you{text-align:right;color:#9fb3c8}
-button,input{font:inherit;border-radius:10px;border:1px solid #2b4466;padding:12px;background:#13203a;color:inherit}
+button,input,textarea{font:inherit;border-radius:10px;border:1px solid #2b4466;padding:12px;background:#13203a;color:inherit}
 #talk{background:#5ad1ff;color:#06121f;font-weight:700;font-size:1.3rem;padding:20px}
+textarea{width:100%;box-sizing:border-box;margin-top:8px}
 form{display:flex;gap:8px}
 form input{flex:1;min-width:0}
+#orb{width:130px;height:130px;flex:none;margin:20px auto;border-radius:50%;
+background:radial-gradient(circle,#fff 0,#5ad1ff 25%,#1666b8 55%,#0b1220 72%);
+box-shadow:0 0 25px #5ad1ff88,inset 0 0 20px #bff0ff;border:2px solid #5ad1ff;opacity:.65;transition:opacity .3s}
+#orb.listening{opacity:1;animation:pulse 1.4s ease-in-out infinite}
+#orb.speaking{opacity:1;animation:talk .45s ease-in-out infinite alternate}
+@keyframes pulse{50%{transform:scale(1.12);box-shadow:0 0 60px 18px #5ad1ffaa,inset 0 0 30px #fff}}
+@keyframes talk{from{transform:scale(.96);box-shadow:0 0 20px 4px #5ad1ff88,inset 0 0 20px #bff0ff}
+to{transform:scale(1.1);box-shadow:0 0 70px 22px #7be0ffcc,inset 0 0 40px #fff}}
 </style>
 </head>
 <body>
 <main>
 <h1>Jarvis</h1>
+<div id="orb" aria-hidden="true"></div>
+<details><summary>My notebook (saved on this device)</summary>
+<textarea id="notes" rows="8" placeholder="About me, my routine, schedule, to-dos, goals. No passwords or bank info."></textarea></details>
 <div id="log" aria-live="polite"></div>
+<button id="brief">Brief me</button>
 <button id="talk">Tap to talk</button>
 <form id="form"><input id="text" placeholder="Or type here" autocomplete="off"><button>Send</button></form>
 <button id="forget">Remove my key from this device</button>
@@ -32,6 +45,18 @@ let history = [];
 function load() { try { return localStorage.getItem("jarvisKey"); } catch { return null; } }
 let key = load();
 
+try { $("notes").value = localStorage.getItem("jarvisNotes") || ""; } catch {}
+function saveNotes() { try { localStorage.setItem("jarvisNotes", $("notes").value); } catch {} }
+$("notes").oninput = saveNotes;
+
+function persona() {
+  return `You are Jarvis, the user's personal British butler and right hand. Address him as "sir". ` +
+    `Be polished, dry-witted and warm, using British phrasing. When a plan seems unwise, say so politely and offer a better one, then respect his choice. ` +
+    `Keep replies under 3 sentences since they are spoken aloud, except for a briefing, which may be up to 8. ` +
+    `You cannot set alarms, send messages or open apps, so never claim you did. Never invent appointments or tasks. ` +
+    `It is now ${new Date().toString()}.\nHis notebook:\n${$("notes").value || "(empty)"}`;
+}
+
 function show(who, text) {
   const p = document.createElement("p");
   p.className = who;
@@ -40,11 +65,22 @@ function show(who, text) {
   p.scrollIntoView();
 }
 
+function orb(state) { $("orb").className = state; }
+
+let speaking;  // kept so Safari still reports when speech ends
+
 function speak(text) {
   show("jarvis", text);
   if (window.speechSynthesis) {
     speechSynthesis.cancel();
-    speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    const u = new SpeechSynthesisUtterance(text);
+    const british = speechSynthesis.getVoices().filter(v => v.lang.replace("_", "-") === "en-GB");
+    u.voice = british.find(v => /daniel|male/i.test(v.name) && !/female/i.test(v.name)) || british[0] || null;
+    u.lang = "en-GB";
+    speaking = u;
+    u.onstart = () => { if (speaking === u) orb("speaking"); };
+    u.onend = u.onerror = () => { if (speaking === u) orb(""); };
+    speechSynthesis.speak(u);
   }
 }
 
@@ -58,6 +94,12 @@ function getKey() {
 
 async function ask(query) {
   show("you", query);
+  const note = query.match(/^(?:jarvis[, ]+)?(?:please )?(?:remember|note)(?: that)? (.+)/i);
+  if (note) {
+    $("notes").value = ($("notes").value + "\n- " + note[1]).trim();
+    saveNotes();
+    return speak("Noted, sir.");
+  }
   if (!getKey()) return speak("I need your key first.");
   const turn = {role: "user", parts: [{text: query}]};
   try {
@@ -65,7 +107,7 @@ async function ask(query) {
       method: "POST",
       headers: {"Content-Type": "application/json", "x-goog-api-key": key},
       body: JSON.stringify({
-        systemInstruction: {parts: [{text: "You are Jarvis, a concise, helpful AI assistant. Keep answers under 3 sentences so they sound natural spoken aloud."}]},
+        systemInstruction: {parts: [{text: persona()}]},
         contents: [...history, turn]
       })
     });
@@ -80,19 +122,49 @@ async function ask(query) {
   }
 }
 
+let rec = null, heard = "", timer;
+
+// Sends what was heard. iPhone Safari doesn't always end listening by itself.
+function finish() {
+  if (!rec) return;
+  const r = rec;
+  rec = null;
+  clearTimeout(timer);
+  r.onresult = r.onerror = r.onend = null;
+  r.abort();
+  $("talk").textContent = "Tap to talk";
+  orb("");
+  $("text").value = "";
+  if (heard) ask(heard);
+  else show("jarvis", "I didn't hear anything. Try again, or use the mic on your keyboard.");
+}
+
 $("talk").onclick = () => {
+  if (rec) return finish();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return speak("This browser can't take voice here. Type instead.");
   if (!getKey()) return;
   if (window.speechSynthesis) speechSynthesis.cancel();
-  const r = new SR();
-  r.lang = "en-US";
-  r.onresult = e => ask(e.results[0][0].transcript);
-  r.onerror = e => show("jarvis", "Mic problem: " + e.error);
-  r.onend = () => $("talk").textContent = "Tap to talk";
-  $("talk").textContent = "Listening...";
-  r.start();
+  heard = "";
+  rec = new SR();
+  rec.lang = "en-US";
+  rec.interimResults = true;
+  rec.onresult = e => {
+    heard = Array.from(e.results, x => x[0].transcript).join("").trim();
+    $("text").value = heard;
+    clearTimeout(timer);
+    timer = setTimeout(finish, 1500);
+  };
+  rec.onerror = e => { show("jarvis", "Mic problem: " + e.error); finish(); };
+  rec.onend = finish;
+  timer = setTimeout(finish, 8000);
+  $("talk").textContent = "Listening... tap to send";
+  speaking = null;
+  orb("listening");
+  rec.start();
 };
+
+$("brief").onclick = () => ask("Brief me on my day: what is on, what matters most, and one thing I might be overlooking.");
 
 $("form").onsubmit = e => {
   e.preventDefault();
