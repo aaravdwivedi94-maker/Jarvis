@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis</title>
+<style>
+body{margin:0;background:#0b1220;color:#e6f1ff;font-family:system-ui,sans-serif}
+main{max-width:600px;margin:auto;padding:16px;display:flex;flex-direction:column;gap:12px;min-height:calc(100dvh - 32px)}
+h1{margin:0;color:#5ad1ff}
+#log{flex:1}
+.you{text-align:right;color:#9fb3c8}
+select{width:100%;font:inherit;padding:10px;border-radius:10px;background:#13203a;color:inherit;border:1px solid #2b4466;margin-top:8px}
+button,input,textarea{font:inherit;border-radius:10px;border:1px solid #2b4466;padding:12px;background:#13203a;color:inherit}
+#talk{background:#5ad1ff;color:#06121f;font-weight:700;font-size:1.3rem;padding:20px}
+textarea{width:100%;box-sizing:border-box;margin-top:8px}
+form{display:flex;gap:8px}
+form input{flex:1;min-width:0}
+#orb{width:130px;height:130px;flex:none;margin:20px auto;border-radius:50%;
+background:radial-gradient(circle,#fff 0,#5ad1ff 25%,#1666b8 55%,#0b1220 72%);
+box-shadow:0 0 25px #5ad1ff88,inset 0 0 20px #bff0ff;border:2px solid #5ad1ff;opacity:.65;transition:opacity .3s}
+#orb.listening{opacity:1;animation:pulse 1.4s ease-in-out infinite}
+#orb.speaking{opacity:1;animation:talk .45s ease-in-out infinite alternate}
+@keyframes pulse{50%{transform:scale(1.12);box-shadow:0 0 60px 18px #5ad1ffaa,inset 0 0 30px #fff}}
+@keyframes talk{from{transform:scale(.96);box-shadow:0 0 20px 4px #5ad1ff88,inset 0 0 20px #bff0ff}
+to{transform:scale(1.1);box-shadow:0 0 70px 22px #7be0ffcc,inset 0 0 40px #fff}}
+#preview img{max-height:120px;border-radius:10px;display:block;margin:auto}
+</style>
+</head>
+<body>
+<main>
+<h1>Jarvis</h1>
+<div id="orb" aria-hidden="true"></div>
+<details><summary>My notebook (saved on this device)</summary>
+<textarea id="notes" rows="8" placeholder="About me, my routine, schedule, to-dos, goals. No passwords or bank info."></textarea></details>
+<details><summary>Voice (pick a deeper one if he sounds like a lady)</summary>
+<select id="voice"></select>
+<button id="testvoice" type="button">Test voice</button></details>
+<div id="log" aria-live="polite"></div>
+<div id="preview"></div>
+<input type="file" id="pic" accept="image/*" hidden>
+<button id="picbtn">📷 Add image</button>
+<button id="brief">Brief me</button>
+<button id="talk">Tap to talk</button>
+<form id="form"><input id="text" placeholder="Or type here" autocomplete="off"><button>Send</button></form>
+<button id="forget">Remove my key from this device</button>
+</main>
+<script>
+const MODEL = "gemini-3.5-flash-lite";
+const $ = id => document.getElementById(id);
+let history = [];
+
+function load() { try { return localStorage.getItem("jarvisKey"); } catch { return null; } }
+let key = load();
+
+try { $("notes").value = localStorage.getItem("jarvisNotes") || ""; } catch {}
+function saveNotes() { try { localStorage.setItem("jarvisNotes", $("notes").value); } catch {} }
+$("notes").oninput = saveNotes;
+
+function persona() {
+  return `You are Jarvis, the user's personal British butler and right hand. Address him as "sir". ` +
+    `Be polished, dry-witted and warm, using British phrasing. When a plan seems unwise, say so politely and offer a better one, then respect his choice. ` +
+    `Keep replies under 3 sentences since they are spoken aloud, except for a briefing, which may be up to 8. ` +
+    `You cannot set alarms, send messages or open apps, so never claim you did. Never invent appointments or tasks. ` +
+    `It is now ${new Date().toString()}.\nHis notebook:\n${$("notes").value || "(empty)"}`;
+}
+
+function show(who, text) {
+  const p = document.createElement("p");
+  p.className = who;
+  p.textContent = text;
+  $("log").append(p);
+  p.scrollIntoView();
+}
+
+function orb(state) { $("orb").className = state; }
+
+let speaking;  // kept so Safari still reports when speech ends
+
+const MALE = /daniel|arthur|oliver|george|ryan|male/i;
+const FEMALE = /kate|serena|stephanie|martha|libby|sonia|female|fiona|susan|hazel|amy|emma/i;
+
+function voiceList() {
+  const all = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+  const gb = all.filter(v => v.lang.replace("_", "-").startsWith("en-GB"));
+  return gb.length ? gb : all.filter(v => v.lang.startsWith("en"));
+}
+
+function pickVoice() {
+  const list = voiceList();
+  let saved = null;
+  try { saved = localStorage.getItem("jarvisVoice"); } catch {}
+  return list.find(v => v.name === saved)
+    || list.find(v => MALE.test(v.name) && !FEMALE.test(v.name))
+    || list.find(v => !FEMALE.test(v.name))
+    || list[0] || null;
+}
+
+function fillVoices() {
+  const sel = $("voice"), list = voiceList(), cur = pickVoice();
+  sel.innerHTML = "";
+  list.forEach(v => {
+    const o = document.createElement("option");
+    o.value = v.name;
+    o.textContent = v.name + " (" + v.lang + ")";
+    o.selected = cur && v.name === cur.name;
+    sel.append(o);
+  });
+  if (!list.length) sel.innerHTML = "<option>No voices found on this device</option>";
+}
+
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = fillVoices;
+
+function speak(text) {
+  show("jarvis", text);
+  if (window.speechSynthesis) {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = pickVoice();
+    u.lang = u.voice ? u.voice.lang : "en-GB";
+    u.pitch = 0.8;  // a little lower, so it sounds more butler
+    u.rate = 0.95;
+    speaking = u;
+    u.onstart = () => { if (speaking === u) orb("speaking"); };
+    u.onend = u.onerror = () => { if (speaking === u) orb(""); };
+    speechSynthesis.speak(u);
+  }
+}
+
+function getKey() {
+  if (!key) {
+    key = (prompt("Paste your Google AI Studio key. It is saved only in this browser.") || "").trim();
+    try { if (key) localStorage.setItem("jarvisKey", key); } catch {}
+  }
+  return key;
+}
+
+let pending = null;  // picture waiting to be sent with the next message
+
+$("picbtn").onclick = () => $("pic").click();
+$("pic").onchange = e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const scale = Math.min(1, 1024 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * scale);
+    c.height = Math.round(img.height * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const url = c.toDataURL("image/jpeg", 0.85);
+    pending = url.split(",")[1];
+    $("preview").innerHTML = `<img src="${url}" alt="">`;
+    show("jarvis", "Image ready, sir. Ask your question, or just tap Send.");
+  };
+  img.onerror = () => show("jarvis", "I couldn't open that image, sir.");
+  img.src = URL.createObjectURL(file);
+};
+
+const SITES = {
+  youtube: "https://www.youtube.com", google: "https://www.google.com",
+  gmail: "https://mail.google.com", calendar: "https://calendar.google.com",
+  drive: "https://drive.google.com", github: "https://github.com",
+  maps: "https://maps.google.com", spotify: "https://open.spotify.com",
+  netflix: "https://www.netflix.com", amazon: "https://www.amazon.com"
+};
+
+// Opens a page. iPhone often blocks pop-ups that don't come from a tap,
+// so if that happens, show a big link to tap instead.
+function openPage(url, label) {
+  speak("Opening " + label + ", sir.");
+  let w = null;
+  try { w = window.open(url, "_blank"); } catch {}
+  if (!w) {
+    const p = document.createElement("p");
+    const a = document.createElement("a");
+    a.href = url; a.target = "_blank"; a.rel = "noopener";
+    a.textContent = "Tap to open " + label;
+    a.style.cssText = "display:block;padding:14px;border-radius:10px;background:#5ad1ff;color:#06121f;text-align:center;font-weight:700;text-decoration:none";
+    p.append(a);
+    $("log").append(p);
+    p.scrollIntoView();
+  }
+}
+
+// Things Jarvis does himself, without asking the AI. Returns true if handled.
+function localCommand(q) {
+  const t = q.toLowerCase().replace(/^jarvis[, ]+/, "").replace(/[.!?]+$/, "").trim();
+  let m;
+  if ((m = t.match(/^search (youtube|google) for (.+)/))) {
+    const base = m[1] === "youtube" ? "https://www.youtube.com/results?search_query=" : "https://www.google.com/search?q=";
+    openPage(base + encodeURIComponent(m[2]), m[1] + " for " + m[2]);
+    return true;
+  }
+  if ((m = t.match(/^open (\w+)$/)) && SITES[m[1]]) {
+    openPage(SITES[m[1]], m[1]);
+    return true;
+  }
+  if (/^what(?:'s| is) the time$|^what time is it$/.test(t)) {
+    speak("It is " + new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) + ", sir.");
+    return true;
+  }
+  if (/^what(?:'s| is) (?:the date|today'?s date)$|^what day is it$/.test(t)) {
+    speak("It is " + new Date().toLocaleDateString([], {weekday: "long", month: "long", day: "numeric"}) + ", sir.");
+    return true;
+  }
+  return false;
+}
+
+async function ask(query) {
+  show("you", query);
+  const note = query.match(/^(?:jarvis[, ]+)?(?:please )?(?:remember|note)(?: that)? (.+)/i);
+  if (note) {
+    $("notes").value = ($("notes").value + "\n- " + note[1]).trim();
+    saveNotes();
+    return speak("Noted, sir.");
+  }
+  if (!pending && localCommand(query)) return;
+  if (!getKey()) return speak("I need your key first.");
+  const picture = pending;
+  pending = null;
+  $("preview").innerHTML = "";
+  const turn = {role: "user", parts: [{text: query}]};
+  const sent = picture
+    ? {role: "user", parts: [{text: query}, {inlineData: {mimeType: "image/jpeg", data: picture}}]}
+    : turn;
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "x-goog-api-key": key},
+      body: JSON.stringify({
+        systemInstruction: {parts: [{text: persona()}]},
+        contents: [...history, sent]
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error.message);
+    const reply = data.candidates[0].content;
+    history.push(turn, reply);
+    history = history.slice(-20);
+    speak(reply.parts.map(p => p.text || "").join(""));
+  } catch (e) {
+    speak("Error: " + e.message);
+  }
+}
+
+let rec = null, heard = "", timer;
+
+// Sends what was heard. iPhone Safari doesn't always end listening by itself.
+function finish() {
+  if (!rec) return;
+  const r = rec;
+  rec = null;
+  clearTimeout(timer);
+  r.onresult = r.onerror = r.onend = null;
+  r.abort();
+  $("talk").textContent = "Tap to talk";
+  orb("");
+  $("text").value = "";
+  if (heard) ask(heard);
+  else show("jarvis", "I didn't hear anything. Try again, or use the mic on your keyboard.");
+}
+
+$("talk").onclick = () => {
+  if (rec) return finish();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return speak("This browser can't take voice here. Type instead.");
+  if (!getKey()) return;
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  heard = "";
+  rec = new SR();
+  rec.lang = "en-US";
+  rec.interimResults = true;
+  rec.onresult = e => {
+    heard = Array.from(e.results, x => x[0].transcript).join("").trim();
+    $("text").value = heard;
+    clearTimeout(timer);
+    timer = setTimeout(finish, 1500);
+  };
+  rec.onerror = e => { show("jarvis", "Mic problem: " + e.error); finish(); };
+  rec.onend = finish;
+  timer = setTimeout(finish, 8000);
+  $("talk").textContent = "Listening... tap to send";
+  speaking = null;
+  orb("listening");
+  rec.start();
+};
+
+$("voice").onchange = () => {
+  try { localStorage.setItem("jarvisVoice", $("voice").value); } catch {}
+  speak("Very good, sir. How is this?");
+};
+$("testvoice").onclick = () => speak("Good evening, sir. How may I be of service?");
+fillVoices();
+
+$("brief").onclick = () => ask("Brief me on my day: what is on, what matters most, and one thing I might be overlooking.");
+
+$("form").onsubmit = e => {
+  e.preventDefault();
+  const q = $("text").value.trim();
+  $("text").value = "";
+  if (q || pending) ask(q || "What is in this image?");
+};
+
+$("forget").onclick = () => {
+  key = null;
+  try { localStorage.removeItem("jarvisKey"); } catch {}
+  show("jarvis", "Key removed from this device.");
+};
+</script>
+</body>
+</html>
