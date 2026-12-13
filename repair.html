@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repair Ticket Helper</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#162033;--mute:#5b6b82;--line:#d8dfe9;--accent:#1b6ef3;--accent-ink:#fff;--warn-bg:#fff1ef;--warn-ink:#a1261b;--note-bg:#eef4ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1522;--card:#16202f;--ink:#e8eef8;--mute:#9fb0c8;--line:#2a3a52;--accent:#5aa2ff;--accent-ink:#06121f;--warn-bg:#3a1c1a;--warn-ink:#ffb4ab;--note-bg:#1b2b45}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px 16px 48px}
+h1{font-size:1.5rem;margin:8px 0 2px}
+h2{font-size:1.05rem;margin:0 0 8px}
+.sub{color:var(--mute);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input[type=text],textarea{width:100%;font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:84px;resize:vertical}
+.modes{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}
+.modes label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500}
+button{font:inherit;padding:10px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;width:100%;margin-top:16px;padding:12px}
+button.small{padding:6px 10px;font-size:.9rem}
+.keybox{margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:.95rem}
+.badge{display:inline-block;font-size:.8rem;padding:2px 8px;border-radius:999px;background:var(--note-bg);color:var(--accent);font-weight:600;vertical-align:middle}
+.row{color:var(--mute);margin:2px 0}
+.safety{background:var(--warn-bg);color:var(--warn-ink);padding:10px 12px;border-radius:8px;margin:12px 0;font-weight:600}
+.note{background:var(--note-bg);padding:10px 12px;border-radius:8px;margin:12px 0}
+ol,ul{padding-left:22px;margin:6px 0}
+li{margin-bottom:8px}
+.test{color:var(--mute);font-size:.95rem}
+.conf{font-weight:700}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.foot{color:var(--mute);font-size:.85rem;margin-top:16px}
+.hist button{width:100%;text-align:left;margin-bottom:6px}
+@media print{form,.hist,.actions,.keybox,header .sub,.noprint{display:none!important}body{background:#fff;color:#000}.card{border:0}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Repair Ticket Helper</h1>
+<p class="sub">Describe the job. Get likely causes, bay tests, parts to check and a customer text. Suggestions only.</p>
+</header>
+
+<form id="f" class="card">
+<label for="vehicle">Vehicle (year make model)</label>
+<input type="text" id="vehicle" placeholder="2019 Toyota Camry" autocomplete="off" required>
+<label for="notes">Tech notes / symptoms</label>
+<textarea id="notes" placeholder="Steering wheel shakes at 65 mph" required></textarea>
+<label for="name">Customer first name</label>
+<input type="text" id="name" placeholder="Optional" autocomplete="off">
+<div class="modes">
+<label><input type="radio" name="mode" value="basic" checked> Basic (no AI, works offline)</label>
+<label><input type="radio" name="mode" value="premium"> Premium (AI, any problem)</label>
+</div>
+<div class="keybox" id="keybox" hidden>
+<button type="button" class="small" id="setkey">Set Gemini key</button>
+<button type="button" class="small" id="clearkey">Remove key</button>
+<span id="keystate"></span>
+</div>
+<button class="primary" id="go">Make ticket</button>
+</form>
+
+<section id="out" aria-live="polite"></section>
+
+<section class="card hist noprint" id="histcard" hidden>
+<h2>Recent tickets (saved on this device)</h2>
+<div id="hist"></div>
+<button class="small" id="clearhist" type="button">Clear history</button>
+</section>
+
+<p class="foot noprint">Basic never leaves your device. Premium sends the vehicle and notes to Google's Gemini service using your own key. The key stays in this browser only.</p>
+</main>
+
+<script>
+const KB = [
+ {
+  "keywords": [
+   "cold start",
+   "p0016",
+   "phaser",
+   "rattle",
+   "timing"
+  ],
+  "finding": "Camshaft/crankshaft timing correlation or cam phaser rattle on cold startup",
+  "causes": [
+   {
+    "cause": "Worn VCT cam phasers or timing chain stretch",
+    "confidence": "High",
+    "bay_test": "Check cam/crank correlation PIDs on cold start; inspect oil pressure & phaser command"
+   },
+   {
+    "cause": "Low engine oil level or degraded viscosity",
+    "confidence": "Medium",
+    "bay_test": "Verify oil level/condition and inspect for sludge or restricted oil passages"
+   },
+   {
+    "cause": "Exhaust heat shield or starter drive noise",
+    "confidence": "Low",
+    "bay_test": "Listen with mechanic stethoscope near timing cover vs. bellhousing"
+   }
+  ],
+  "labor": 6.5,
+  "parts": [
+   "Timing chain kit & tensioners",
+   "VCT cam phasers (as needed)",
+   "Engine oil & filter service"
+  ],
+  "safety": "",
+  "msg": "Hi {name}, our tech noted symptoms on your {vehicle} that can point to timing or cam phaser wear. We recommend a targeted inspection first (about {labor} hrs est.) before recommending any parts. Reply YES to approve."
+ },
+ {
+  "keywords": [
+   "brake",
+   "braking",
+   "grind",
+   "pad",
+   "pulling",
+   "rotor",
+   "squeak",
+   "squeal",
+   "tie rod"
+  ],
+  "finding": "Brake friction/rotor wear or front steering/suspension wear affecting stopping & alignment",
+  "causes": [
+   {
+    "cause": "Worn brake pads and scored/grooved rotors",
+    "confidence": "High",
+    "bay_test": "Measure pad thickness (mm) and rotor thickness/runout; check caliper slide pins"
+   },
+   {
+    "cause": "Worn outer tie rod end or torn dust boot",
+    "confidence": "Medium",
+    "bay_test": "Check wheel play at 9 & 3 o'clock and inspect boots for grease loss or play"
+   },
+   {
+    "cause": "Sticking caliper piston or seized slide pin",
+    "confidence": "Low",
+    "bay_test": "Check inner vs. outer pad wear and rotor heat discoloration"
+   }
+  ],
+  "labor": 2.5,
+  "parts": [
+   "Brake pad set",
+   "Brake rotors",
+   "Outer tie rod end + front alignment check"
+  ],
+  "safety": "Brake or steering concern: inspect before the vehicle leaves the shop.",
+  "msg": "Hi {name}, our tech noted brake or steering symptoms on your {vehicle}. Because these affect stopping and handling, we'd like to inspect it and send you a clear estimate. Want us to get started today?"
+ },
+ {
+  "keywords": [
+   "backfire",
+   "backfiring",
+   "misfire",
+   "p0300",
+   "p0301",
+   "p0302",
+   "p0303",
+   "p0304",
+   "rough idle",
+   "shake"
+  ],
+  "finding": "Engine misfire under idle or load causing rough running and check-engine light",
+  "causes": [
+   {
+    "cause": "Worn spark plugs or failing ignition coil-on-plug",
+    "confidence": "High",
+    "bay_test": "Check mode $06 misfire counters and swap coil/plug to see if fault follows"
+   },
+   {
+    "cause": "Vacuum leak, cracked intake boot, or dirty MAF sensor",
+    "confidence": "Medium",
+    "bay_test": "Monitor short- and long-term fuel trims at idle vs. 2,500 RPM"
+   },
+   {
+    "cause": "Fuel injector delivery fault or weak fuel pressure",
+    "confidence": "Medium",
+    "bay_test": "Run fuel pressure/volume test and cylinder power balance check"
+   }
+  ],
+  "labor": 1.8,
+  "parts": [
+   "Ignition coil(s)",
+   "Iridium/platinum spark plugs",
+   "Intake/vacuum repair as needed"
+  ],
+  "safety": "",
+  "msg": "Hi {name}, your {vehicle} is showing signs of an engine misfire, which can strain the catalytic converter over time. We'll pinpoint the exact cause first and share clear pricing before starting repairs."
+ },
+ {
+  "keywords": [
+   "a/c",
+   "ac",
+   "air conditioner",
+   "air conditioning",
+   "blowing hot",
+   "compressor",
+   "refrigerant",
+   "warm air"
+  ],
+  "finding": "Air conditioning cooling loss or compressor/airflow issue",
+  "causes": [
+   {
+    "cause": "Low refrigerant charge from a leak or weak compressor clutch",
+    "confidence": "High",
+    "bay_test": "Check high/low manifold gauge pressures, compressor engagement, and UV/electronic leak check"
+   },
+   {
+    "cause": "Faulty blend door actuator, cabin filter restriction, or cooling fan issue",
+    "confidence": "Medium",
+    "bay_test": "Verify cabin airflow, vent temperature consistency, and condenser fan operation"
+   },
+   {
+    "cause": "Clogged condenser or pressure switch fault",
+    "confidence": "Low",
+    "bay_test": "Inspect condenser fins for debris/damage and read A/C pressure PIDs"
+   }
+  ],
+  "labor": 1.5,
+  "parts": [
+   "Refrigerant recharge/evac (if leak repaired)",
+   "A/C compressor or condenser (as tested)",
+   "Cabin air filter"
+  ],
+  "safety": "",
+  "msg": "Hi {name}, we're looking into why the A/C on your {vehicle} isn't cooling. We can run a pressure and system check first so you know the exact fix and cost before approving parts."
+ },
+ {
+  "keywords": [
+   "alternator",
+   "battery",
+   "charging",
+   "dead",
+   "no crank",
+   "slow crank"
+  ],
+  "finding": "Starting or charging system fault (battery state-of-health, alternator output, or cable drop)",
+  "causes": [
+   {
+    "cause": "Weak or sulfated battery or corroded/loose terminal connection",
+    "confidence": "High",
+    "bay_test": "Load/conductance test battery, inspect terminals, and check voltage drop across cables"
+   },
+   {
+    "cause": "Failing alternator diode/regulator or slipping serpentine belt",
+    "confidence": "Medium",
+    "bay_test": "Measure charging voltage under load (AC + headlights + blower) and check belt tension"
+   },
+   {
+    "cause": "Starter motor solenoid/brushes or parasitic draw",
+    "confidence": "Low",
+    "bay_test": "Check starter draw during cranking and measure millivolt/mA parasitic draw at rest"
+   }
+  ],
+  "labor": 1.2,
+  "parts": [
+   "12V battery",
+   "Alternator or starter (as tested)",
+   "Terminal cleaning/service"
+  ],
+  "safety": "",
+  "msg": "Hi {name}, we're testing the starting and charging system on your {vehicle} to find out why it struggles to start or hold a charge. We'll walk you through the results and your options before doing any work."
+ },
+ {
+  "keywords": [
+   "coolant",
+   "overheat",
+   "overheating",
+   "radiator",
+   "temp gauge",
+   "thermostat",
+   "water pump"
+  ],
+  "finding": "Cooling system temperature spike or coolant loss risk",
+  "causes": [
+   {
+    "cause": "Stuck-closed thermostat, low coolant, or external/internal leak",
+    "confidence": "High",
+    "bay_test": "Pressure-test cooling system, inspect hoses/radiator/water pump, and check thermostat opening temp"
+   },
+   {
+    "cause": "Inoperative radiator cooling fan or fan relay/fuse",
+    "confidence": "Medium",
+    "bay_test": "Command cooling fans on via scan tool/relay test and monitor coolant temp sensor"
+   },
+   {
+    "cause": "Trapped air pocket or water pump impeller wear",
+    "confidence": "Low",
+    "bay_test": "Bleed cooling system properly and check heater core/temperature stability"
+   }
+  ],
+  "labor": 2.0,
+  "parts": [
+   "Thermostat & gasket",
+   "Coolant exchange/top-off",
+   "Water pump, radiator, or hose (as needed)"
+  ],
+  "safety": "Overheating can destroy an engine quickly. Advise the customer not to drive it hot.",
+  "msg": "Hi {name}, your {vehicle} has cooling system concerns, and driving it hot can cause serious engine damage. We're testing the system and will send exact findings shortly."
+ },
+ {
+  "keywords": [
+   "bump",
+   "bushing",
+   "clunk",
+   "control arm",
+   "front end",
+   "shock",
+   "strut",
+   "sway bar",
+   "wheel bearing"
+  ],
+  "finding": "Suspension or wheel-end wear causing noise, vibration, or loose handling",
+  "causes": [
+   {
+    "cause": "Worn sway bar links/bushings or control arm bushings/ball joints",
+    "confidence": "High",
+    "bay_test": "Raise vehicle, check play with pry bar, and inspect rubber bushings for tearing"
+   },
+   {
+    "cause": "Leaking strut/shock absorber or worn wheel bearing/hub",
+    "confidence": "Medium",
+    "bay_test": "Inspect struts for fluid leaks/bounce and check wheel bearing noise/play"
+   },
+   {
+    "cause": "Uneven tire wear or loose subframe/mount hardware",
+    "confidence": "Low",
+    "bay_test": "Inspect tire tread wear patterns and check mounting torque"
+   }
+  ],
+  "labor": 2.2,
+  "parts": [
+   "Control arm / ball joint or sway bar link",
+   "Struts/shocks or wheel hub assembly (as needed)",
+   "Alignment check"
+  ],
+  "safety": "Suspension/steering concern: check ball joints and wheel bearings before release.",
+  "msg": "Hi {name}, we're inspecting the suspension and steering on your {vehicle} for the noise or handling issue you described. We'll share what's worn, how urgent it is, and clear pricing before starting."
+ },
+ {
+  "keywords": [
+   "flat",
+   "low pressure",
+   "nail",
+   "puncture",
+   "slow leak",
+   "tire",
+   "tire pressure",
+   "tpms",
+   "valve stem"
+  ],
+  "finding": "Tire pressure loss or TPMS warning (leak, valve, or sensor)",
+  "causes": [
+   {
+    "cause": "Puncture or slow leak in the tread, sidewall, or bead",
+    "confidence": "High",
+    "bay_test": "Inflate to spec and check with soapy water or a dunk test; inspect the inner tire"
+   },
+   {
+    "cause": "Leaking valve stem or valve core",
+    "confidence": "Medium",
+    "bay_test": "Apply soapy water to the stem and core and watch for bubbles"
+   },
+   {
+    "cause": "TPMS sensor fault or seal leak",
+    "confidence": "Low",
+    "bay_test": "Scan TPMS sensor IDs and pressures; check the sensor base and nut for leaks"
+   }
+  ],
+  "labor": 0.7,
+  "parts": [
+   "Tire plug/patch kit",
+   "Valve stem or core",
+   "TPMS sensor/service kit (as tested)"
+  ],
+  "safety": "Low or flat tires affect handling and braking. Check before the vehicle leaves.",
+  "msg": "Hi {name}, our tech is checking the tire pressure issue on your {vehicle}. We'll find the source of the leak first and tell you your options before doing any work."
+ },
+ {
+  "keywords": [
+   "check oil",
+   "low oil",
+   "maintenance light",
+   "oil change",
+   "oil leak",
+   "oil life",
+   "oil light",
+   "oil pressure",
+   "service due"
+  ],
+  "finding": "Oil level, pressure, or routine service concern",
+  "causes": [
+   {
+    "cause": "Low oil level from consumption or a leak",
+    "confidence": "High",
+    "bay_test": "Check level and condition; inspect the valve cover, oil pan, and rear main seal for leaks"
+   },
+   {
+    "cause": "Oil pressure sensor, pump, or filter fault",
+    "confidence": "Medium",
+    "bay_test": "Verify pressure with a mechanical gauge and compare it to the dash reading"
+   },
+   {
+    "cause": "Routine service due or maintenance reminder not reset",
+    "confidence": "Low",
+    "bay_test": "Check the service history and reset the reminder after service"
+   }
+  ],
+  "labor": 1.0,
+  "parts": [
+   "Engine oil & filter",
+   "Oil pressure sensor (as tested)",
+   "Gasket or seal for any leak found"
+  ],
+  "safety": "If the oil pressure warning is on, do not run the engine until it is checked.",
+  "msg": "Hi {name}, our tech is checking the oil concern on your {vehicle}. We'll check the level and pressure first and let you know what we find."
+ },
+ {
+  "keywords": [
+   "catalytic",
+   "cel",
+   "check engine",
+   "emissions",
+   "evap",
+   "gas cap",
+   "o2 sensor",
+   "oxygen sensor",
+   "p0171",
+   "p0172",
+   "p0420",
+   "p0455"
+  ],
+  "finding": "Check-engine light with an emissions or sensor-related code",
+  "causes": [
+   {
+    "cause": "Gas cap or EVAP system leak (P0455-type codes)",
+    "confidence": "Medium",
+    "bay_test": "Check the cap seal, then smoke-test the EVAP system"
+   },
+   {
+    "cause": "Failing O2 sensor or low catalyst efficiency (P0420-type codes)",
+    "confidence": "Medium",
+    "bay_test": "Check upstream and downstream O2 sensor waveforms before condemning the converter"
+   },
+   {
+    "cause": "Lean or rich condition from a vacuum leak or MAF issue (P0171/P0172-type codes)",
+    "confidence": "Medium",
+    "bay_test": "Check fuel trims at idle and 2,500 RPM and look for intake leaks"
+   }
+  ],
+  "labor": 1.0,
+  "parts": [
+   "Gas cap",
+   "O2 sensor (as tested)",
+   "Catalytic converter (only after testing)"
+  ],
+  "safety": "",
+  "msg": "Hi {name}, your {vehicle} has its check-engine light on. We'll read the codes and test the cause first, so you only pay for parts that are really needed."
+ },
+ {
+  "keywords": [
+   "alignment",
+   "loose steering",
+   "off center",
+   "shake",
+   "shaking",
+   "shimmy",
+   "steering wheel",
+   "uneven tire wear",
+   "vibrate",
+   "vibration",
+   "wanders",
+   "wobble"
+  ],
+  "finding": "Vibration or steering/alignment concern",
+  "causes": [
+   {
+    "cause": "Tire imbalance, out-of-round tire, or a belt separation",
+    "confidence": "High",
+    "bay_test": "Road-force balance the wheels and inspect the tires for bulges or uneven wear"
+   },
+   {
+    "cause": "Alignment out of spec or worn tie rods/ball joints",
+    "confidence": "Medium",
+    "bay_test": "Check play in the tie rods and ball joints, then run an alignment check"
+   },
+   {
+    "cause": "Warped brake rotor or worn wheel bearing",
+    "confidence": "Low",
+    "bay_test": "Check rotor runout and wheel bearing play"
+   }
+  ],
+  "labor": 1.5,
+  "parts": [
+   "Wheel balance service",
+   "Tie rod end or ball joint (as tested)",
+   "Alignment"
+  ],
+  "safety": "Steering or vibration concern: check tires, tie rods, and ball joints before release.",
+  "msg": "Hi {name}, our tech is looking into the steering/vibration concern on your {vehicle}. We'll check the tires and steering parts first and send you clear options."
+ },
+ {
+  "keywords": [
+   "clutch",
+   "cvt",
+   "delayed engagement",
+   "hard shift",
+   "harsh shift",
+   "shudder",
+   "slipping",
+   "transmission",
+   "won't shift"
+  ],
+  "finding": "Transmission or drivetrain shifting concern",
+  "causes": [
+   {
+    "cause": "Low, burnt, or degraded transmission fluid, or a leak",
+    "confidence": "High",
+    "bay_test": "Check fluid level and condition and inspect the pan, cooler lines, and seals"
+   },
+   {
+    "cause": "Shift solenoid, valve body, or worn clutch pack/clutch disc",
+    "confidence": "Medium",
+    "bay_test": "Scan transmission codes and live data; check line pressure"
+   },
+   {
+    "cause": "Torque converter shudder or CVT belt/chain wear",
+    "confidence": "Low",
+    "bay_test": "Road-test and watch the converter lock-up; check for a TSB on that model"
+   }
+  ],
+  "labor": 2.0,
+  "parts": [
+   "Transmission fluid service",
+   "Shift solenoid (as tested)",
+   "Clutch or converter (only after testing)"
+  ],
+  "safety": "",
+  "msg": "Hi {name}, our tech noted a shifting concern on your {vehicle}. We'll check the fluid and run the codes first, and explain the options before any repair."
+ },
+ {
+  "keywords": [
+   "blinker",
+   "blower",
+   "brake light",
+   "dome light",
+   "fuse",
+   "headlight",
+   "horn",
+   "power window",
+   "tail light",
+   "taillight",
+   "turn signal",
+   "window motor",
+   "wiper"
+  ],
+  "finding": "Electrical accessory, lighting, or wiper problem",
+  "causes": [
+   {
+    "cause": "Blown fuse or failed relay",
+    "confidence": "High",
+    "bay_test": "Check the fuse and relay with a test light and look for the cause of a repeat blow"
+   },
+   {
+    "cause": "Failed motor, bulb, or switch",
+    "confidence": "Medium",
+    "bay_test": "Test for power and ground at the component and command it with a scan tool"
+   },
+   {
+    "cause": "Wiring, ground, or connector corrosion",
+    "confidence": "Low",
+    "bay_test": "Inspect the connectors and do a voltage-drop test on the circuit"
+   }
+  ],
+  "labor": 0.8,
+  "parts": [
+   "Fuse or relay",
+   "Bulb, motor, or switch (as tested)",
+   "Connector or wiring repair"
+  ],
+  "safety": "Lights and wipers affect visibility. Fix before release if they do not work.",
+  "msg": "Hi {name}, our tech is checking the electrical issue on your {vehicle}. We'll test the circuit first and let you know the cause and your options."
+ },
+ {
+  "keywords": [
+   "cranks but",
+   "fuel pump",
+   "hard start",
+   "hesitation",
+   "no start",
+   "sputter",
+   "stall",
+   "stalling",
+   "won't start"
+  ],
+  "finding": "Engine starts hard, stalls, or cranks without starting",
+  "causes": [
+   {
+    "cause": "Fuel delivery fault (pump, relay, or pressure)",
+    "confidence": "High",
+    "bay_test": "Check fuel pressure with a gauge and listen for the pump when the key is on"
+   },
+   {
+    "cause": "Ignition or crank/cam position sensor fault",
+    "confidence": "Medium",
+    "bay_test": "Check for spark and for RPM signal while cranking; scan for codes"
+   },
+   {
+    "cause": "Immobilizer/security issue or air intake restriction",
+    "confidence": "Low",
+    "bay_test": "Check the security light behavior and inspect the air filter and intake"
+   }
+  ],
+  "labor": 1.5,
+  "parts": [
+   "Fuel pump or relay (as tested)",
+   "Crank/cam sensor (as tested)",
+   "Air filter"
+  ],
+  "safety": "",
+  "msg": "Hi {name}, our tech is looking into the starting problem on your {vehicle}. We'll test fuel, spark, and codes first and share the findings before any repairs."
+ }
+];
+const MODEL = "gemini-3.5-flash-lite";
+const DISCLAIMER = "Suggestions only. Verify every finding with testing before quoting or repairing.";
+const SYSTEM = "You are an experienced master automotive technician helping a shop write repair tickets. You give ranked possible causes and concrete bay tests. You never state something as fact that the technician's notes do not say, and you never invent prices.";
+const $ = id => document.getElementById(id);
+
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else if (k === "value") e.value = v;
+    else if (k.startsWith("on")) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  kids.flat().forEach(k => e.append(k));
+  return e;
+}
+
+function store(key, val) { try { if (val === undefined) return localStorage.getItem(key); val === null ? localStorage.removeItem(key) : localStorage.setItem(key, val); } catch {} return null; }
+
+// ---------- Basic mode: whole-word matching, same rules as the Python version
+function hits(notes, kws) {
+  return [...kws].sort().filter(kw => new RegExp(
+    "(^|[^a-z0-9])" + kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:s|es|d|ed|ing)?(?![a-z0-9])").test(notes));
+}
+
+function basicTicket(vehicle, notes, name) {
+  const lc = notes.toLowerCase();
+  let best = null, bestHits = [];
+  for (const e of KB) {
+    const h = hits(lc, e.keywords);
+    if (h.length > bestHits.length) { best = e; bestHits = h; }
+  }
+  if (!best) return {
+    vehicle, notes, name, mode: "Basic",
+    finding: "No known pattern matched on " + vehicle + ". Structured diagnosis needed",
+    causes: [
+      {cause: "Primary system fault or sensor/actuator issue matching the symptom", confidence: "Medium", bay_test: "Reproduce symptom, scan DTCs + freeze frame, and verify power, ground, and signal"},
+      {cause: "Secondary fault, fluid/wear issue, or applicable TSB", confidence: "Low", bay_test: "Check related fuses, connectors, fluid levels, and service bulletins"}],
+    labor: 1.0, parts: ["Diagnostic time first; parts confirmed after testing"], safety: "", matched: [],
+    message: "Hi " + name + ", our tech reviewed the concern on your " + vehicle + " and mapped out the testing steps so we find the real issue before replacing parts. Let us know if you'd like to proceed with diagnostics.",
+    note: "Basic mode didn't recognise this problem. Premium mode handles any problem."
+  };
+  return {
+    vehicle, notes, name, mode: "Basic", finding: best.finding, causes: best.causes, labor: best.labor,
+    parts: best.parts, safety: best.safety, matched: bestHits, note: "",
+    message: best.msg.replaceAll("{name}", name).replaceAll("{vehicle}", vehicle).replaceAll("{labor}", String(best.labor))
+  };
+}
+
+// ---------- Premium mode: Gemini
+function aiPrompt(vehicle, notes, name) {
+  return `Vehicle: ${vehicle}
+Technician notes: ${notes}
+Customer first name: ${name}
+
+Reply with ONLY a JSON object with these keys:
+"primary_finding": one sentence describing the most likely problem area,
+"ranked_causes": a list of 2 to 4 objects with "cause", "confidence" (High, Medium or Low) and "bay_test" (a specific test the tech can do),
+"estimated_labor_hours": a rough number for diagnosis plus the likely repair,
+"suggested_parts": a list of parts to check or quote,
+"safety_note": a short warning if this could affect brakes, steering, fuel, fire risk or overheating, otherwise "",
+"customer_message": a friendly text under 60 words that does not claim anything the notes don't say, gives no prices, and asks for approval to diagnose.`;
+}
+
+async function aiTicket(vehicle, notes, name, key) {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json", "x-goog-api-key": key},
+    body: JSON.stringify({
+      systemInstruction: {parts: [{text: SYSTEM}]},
+      contents: [{role: "user", parts: [{text: aiPrompt(vehicle, notes, name)}]}],
+      generationConfig: {responseMimeType: "application/json"}
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) throw Object.assign(new Error((data.error && data.error.message) || "request failed"), {code: res.status});
+  let text = data.candidates[0].content.parts.map(p => p.text || "").join("").trim();
+  text = text.replace(/^```(?:json)?\s*|\s*```$/g, "");
+  const d = JSON.parse(text);
+  const causes = (d.ranked_causes || []).map(c => {
+    const conf = String(c.confidence || "Medium");
+    const norm = conf.charAt(0).toUpperCase() + conf.slice(1).toLowerCase();
+    return {cause: String(c.cause || "").trim(), confidence: ["High", "Medium", "Low"].includes(norm) ? norm : "Medium", bay_test: String(c.bay_test || "").trim()};
+  }).filter(c => c.cause).slice(0, 4);
+  const finding = String(d.primary_finding || "").trim();
+  if (!finding || !causes.length) throw new Error("incomplete answer");
+  return {
+    vehicle, notes, name, mode: "Premium (AI)", finding, causes,
+    labor: parseFloat(d.estimated_labor_hours) || 0,
+    parts: (d.suggested_parts || []).map(String), safety: String(d.safety_note || "").trim(), matched: [],
+    message: String(d.customer_message || "").trim(), note: ""
+  };
+}
+
+// ---------- Showing a ticket (all text goes in as text, never as HTML)
+function render(t) {
+  const out = $("out");
+  out.replaceChildren();
+  const msg = el("textarea", {value: t.message, "aria-label": "Customer text draft"});
+  const copyBtn = el("button", {class: "small", type: "button", text: "Copy text", onclick: async () => {
+    try { await navigator.clipboard.writeText(msg.value); copyBtn.textContent = "Copied"; }
+    catch { msg.select(); copyBtn.textContent = "Press Ctrl+C"; }
+    setTimeout(() => copyBtn.textContent = "Copy text", 1800);
+  }});
+  out.append(el("div", {class: "card"},
+    el("h2", {}, t.vehicle + " ", el("span", {class: "badge", text: t.mode})),
+    el("div", {class: "row", text: "Tech notes: " + t.notes}),
+    el("p", {}, el("strong", {text: "Primary finding: "}), t.finding),
+    el("div", {class: "row", text: "Est. labor: " + Number(t.labor).toFixed(1) + " hrs (rough estimate, not a quote)"}),
+    t.matched.length ? el("div", {class: "row", text: "Matched on: " + t.matched.join(", ")}) : "",
+    t.safety ? el("div", {class: "safety", text: "Safety: " + t.safety}) : "",
+    t.note ? el("div", {class: "note", text: t.note}) : "",
+    el("h2", {text: "Ranked causes and bay tests"}),
+    el("ol", {}, t.causes.map(c => el("li", {},
+      el("span", {class: "conf", text: "[" + c.confidence + "] "}), c.cause,
+      el("div", {class: "test", text: "Test: " + c.bay_test})))),
+    el("h2", {text: "Parts to check / quote"}),
+    el("ul", {}, t.parts.map(p => el("li", {text: p}))),
+    el("h2", {text: "Customer text draft (read before sending)"}),
+    msg,
+    el("div", {class: "actions"}, copyBtn, el("button", {class: "small", type: "button", text: "Print", onclick: () => window.print()})),
+    el("p", {class: "foot", text: DISCLAIMER})
+  ));
+  out.scrollIntoView({behavior: "smooth", block: "start"});
+}
+
+// ---------- History
+function loadHist() { try { return JSON.parse(store("repairTickets") || "[]"); } catch { return []; } }
+function saveHist(t) {
+  const h = loadHist();
+  h.unshift({time: new Date().toLocaleString(), t});
+  store("repairTickets", JSON.stringify(h.slice(0, 30)));
+  showHist();
+}
+function showHist() {
+  const h = loadHist();
+  $("histcard").hidden = !h.length;
+  $("hist").replaceChildren(...h.map(x => el("button", {type: "button", class: "small", text: x.t.vehicle + " - " + x.t.finding.slice(0, 50) + "  (" + x.time + ")", onclick: () => render(x.t)})));
+}
+$("clearhist").onclick = () => { if (confirm("Delete saved tickets from this device?")) { store("repairTickets", null); showHist(); } };
+
+// ---------- Key + mode
+function keyState() {
+  const k = store("repairKey");
+  $("keystate").textContent = k ? "Key saved on this device" : "No key yet. Premium needs one from Google AI Studio.";
+  $("clearkey").hidden = !k;
+}
+document.querySelectorAll("input[name=mode]").forEach(r => r.onchange = () => {
+  $("keybox").hidden = document.querySelector("input[name=mode]:checked").value !== "premium";
+  keyState();
+});
+$("setkey").onclick = () => {
+  const k = (prompt("Paste your Google AI Studio key. It is saved only in this browser.") || "").replace(/\s+/g, "");
+  if (k) store("repairKey", k);
+  keyState();
+};
+$("clearkey").onclick = () => { store("repairKey", null); keyState(); };
+
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  const vehicle = $("vehicle").value.trim(), notes = $("notes").value.trim(), name = $("name").value.trim() || "there";
+  if (!vehicle || !notes) return;
+  const premium = document.querySelector("input[name=mode]:checked").value === "premium";
+  const go = $("go");
+  go.disabled = true;
+  let t;
+  if (premium) {
+    let key = store("repairKey");
+    if (!key) { $("setkey").click(); key = store("repairKey"); }
+    if (!key) { go.disabled = false; return; }
+    go.textContent = "Thinking...";
+    try { t = await aiTicket(vehicle, notes, name, key); }
+    catch (err) {
+      t = basicTicket(vehicle, notes, name);
+      t.note = "AI unavailable (" + (err.code ? err.code + ": " : "") + String(err.message).slice(0, 140) + "). Basic matching was used.";
+    }
+  } else t = basicTicket(vehicle, notes, name);
+  go.disabled = false;
+  go.textContent = "Make ticket";
+  render(t);
+  saveHist(t);
+};
+
+showHist();
+</script>
+</body>
+</html>
