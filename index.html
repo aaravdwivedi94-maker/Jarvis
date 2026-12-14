@@ -24,6 +24,12 @@ box-shadow:0 0 25px #5ad1ff88,inset 0 0 20px #bff0ff;border:2px solid #5ad1ff;op
 @keyframes pulse{50%{transform:scale(1.12);box-shadow:0 0 60px 18px #5ad1ffaa,inset 0 0 30px #fff}}
 @keyframes talk{from{transform:scale(.96);box-shadow:0 0 20px 4px #5ad1ff88,inset 0 0 20px #bff0ff}
 to{transform:scale(1.1);box-shadow:0 0 70px 22px #7be0ffcc,inset 0 0 40px #fff}}
+#shop{background:#101c33;border:1px solid #2b4466;border-radius:12px;padding:10px 12px}
+#shop h2{margin:0 0 6px;font-size:1rem;color:#5ad1ff}
+#shop li{margin:4px 0}
+.major{color:#ff9a8a;font-weight:700}
+.minor{color:#ffd98a}
+.calm{color:#8fe3b0}
 #preview img{max-height:120px;border-radius:10px;display:block;margin:auto}
 </style>
 </head>
@@ -36,6 +42,7 @@ to{transform:scale(1.1);box-shadow:0 0 70px 22px #7be0ffcc,inset 0 0 40px #fff}}
 <details><summary>Voice (pick a deeper one if he sounds like a lady)</summary>
 <select id="voice"></select>
 <button id="testvoice" type="button">Test voice</button></details>
+<section id="shop" aria-live="polite"></section>
 <div id="log" aria-live="polite"></div>
 <div id="preview"></div>
 <input type="file" id="pic" accept="image/*" hidden>
@@ -62,7 +69,7 @@ function persona() {
     `Be polished, dry-witted and warm, using British phrasing. When a plan seems unwise, say so politely and offer a better one, then respect his choice. ` +
     `Keep replies under 3 sentences since they are spoken aloud, except for a briefing, which may be up to 8. ` +
     `You cannot set alarms, send messages or open apps, so never claim you did. Never invent appointments or tasks. ` +
-    `It is now ${new Date().toString()}.\nHis notebook:\n${$("notes").value || "(empty)"}`;
+    `It is now ${new Date().toString()}.\nHis notebook:\n${$("notes").value || "(empty)"}` + shopContext();
 }
 
 function show(who, text) {
@@ -184,6 +191,72 @@ function openPage(url, label) {
   }
 }
 
+// ---------- Shop watch: reads the Shop Manager's data on this device (read-only; Jarvis never changes it)
+const HOUR = 3600e3;
+function shopData() { try { const d = JSON.parse(localStorage.getItem("shopData")); return d && Array.isArray(d.jobs) ? d : null; } catch { return null; } }
+function jobTotal(j, shop) {
+  let parts = 0, labor = 0, fees = 0;
+  for (const l of j.lines || []) { const a = (+l.qty || 0) * (+l.price || 0); if (l.type === "part") parts += a; else if (l.type === "labor") labor += a; else fees += a; }
+  return parts + labor + fees + (parts + (shop.taxLabor ? labor : 0)) * (+shop.tax || 0) / 100;
+}
+function statusSince(j) { for (let i = (j.log || []).length - 1; i >= 0; i--) if (j.log[i].text === "Status: " + j.status) return new Date(j.log[i].t); return new Date(j.created); }
+function shopReport() {
+  const d = shopData(); if (!d) return null;
+  const now = Date.now(), alerts = [], tag = j => {
+    const c = d.customers.find(x => x.id === j.customerId), v = d.vehicles.find(x => x.id === j.vehicleId);
+    return ((c ? c.name.split(" ")[0] : "?") + "'s " + (v ? v.desc : "vehicle")); };
+  let unpaid = 0, open = 0, today = [];
+  const todayStr = new Date().toISOString().slice(0, 10);
+  for (const j of d.jobs) {
+    const hrs = (now - statusSince(j)) / HOUR, total = jobTotal(j, d.shop), t = tag(j);
+    if (j.status !== "Picked up") open++;
+    if (j.status === "Awaiting approval" && hrs > 24) alerts.push({level: "major", text: `${t} has waited ${Math.floor(hrs / 24)} day(s) for estimate approval.`});
+    if (j.status === "Ready for pickup" && hrs > 72) alerts.push({level: "major", text: `${t} has sat ready for pickup for ${Math.floor(hrs / 24)} days.`});
+    if (j.status === "Picked up" && !j.paid && total > 0) alerts.push({level: "major", text: `${t} was picked up with $${total.toFixed(2)} unpaid.`});
+    if (j.status === "Ready for pickup" && !j.paid && total > 0) unpaid += total;
+    if (j.status === "Picked up" && !j.paid) unpaid += total;
+    if (j.status === "Waiting" && j.scheduled && new Date(j.scheduled).getTime() < now - 2 * HOUR) alerts.push({level: "major", text: `${t} was booked for ${new Date(j.scheduled).toLocaleString([], {weekday: "short", hour: "numeric", minute: "2-digit"})} and hasn't been started.`});
+    if (j.status === "Ready for pickup" && j.ticket && j.ticket.safety) alerts.push({level: "major", text: `${t} is marked ready, but its diagnosis carries a safety note. Confirm the safety checks were done.`});
+    if (["Diagnosing", "In repair"].includes(j.status) && hrs > 72) alerts.push({level: "minor", text: `${t} has been "${j.status}" for ${Math.floor(hrs / 24)} days.`});
+    if (["Awaiting approval", "Ready for pickup"].includes(j.status) && total === 0) alerts.push({level: "minor", text: `${t} is ${j.status.toLowerCase()} but has no priced estimate.`});
+    if (j.status !== "Picked up" && j.scheduled && j.scheduled.slice(0, 10) === todayStr) today.push(t);
+  }
+  const order = {major: 0, minor: 1};
+  alerts.sort((a, b) => order[a.level] - order[b.level]);
+  return {shop: d.shop.name, open, unpaid, alerts, today};
+}
+function shopContext() {
+  const r = shopReport(); if (!r) return "";
+  return `\n\nSHOP WATCH for ${r.shop} (facts calculated by the shop app; read-only, you cannot change anything there). Open jobs: ${r.open}. Unpaid: $${r.unpaid.toFixed(2)}. Booked today: ${r.today.join(", ") || "none"}.\n` +
+    (r.alerts.length ? r.alerts.map(a => `- [${a.level}] ${a.text}`).join("\n") : "No alerts.") +
+    `\nWhen he asks about the shop, use only these facts. Do not invent jobs, customers or numbers. Say plainly if something is not in this report.`;
+}
+function shopSpoken() {
+  const r = shopReport();
+  if (!r) return "I can't see any shop data on this device yet, sir. Open the shop page here first.";
+  const major = r.alerts.filter(a => a.level === "major");
+  let s = `${r.open} open job${r.open === 1 ? "" : "s"} at ${r.shop}, sir. `;
+  if (r.today.length) s += `${r.today.length} booked today. `;
+  if (r.unpaid) s += `$${r.unpaid.toFixed(2)} outstanding. `;
+  s += major.length ? `${major.length} thing${major.length === 1 ? " needs" : "s need"} your attention. ` + major.slice(0, 3).map(a => a.text).join(" ") : "Nothing urgent. All quiet.";
+  return s;
+}
+function drawShop() {
+  const box = $("shop"), r = shopReport();
+  box.replaceChildren();
+  const h = document.createElement("h2"); h.textContent = "Shop watch"; box.append(h);
+  const p = document.createElement("div");
+  if (!r) { p.textContent = "No shop data on this device yet. Open the shop page in this same browser and add a job."; box.append(p); return; }
+  p.textContent = `${r.shop}: ${r.open} open, $${r.unpaid.toFixed(2)} unpaid` + (r.today.length ? `, ${r.today.length} booked today` : "");
+  box.append(p);
+  const ul = document.createElement("ul");
+  ul.style.paddingLeft = "20px";
+  if (!r.alerts.length) { const li = document.createElement("li"); li.className = "calm"; li.textContent = "All quiet. Nothing needs attention."; ul.append(li); }
+  r.alerts.slice(0, 8).forEach(a => { const li = document.createElement("li"); li.className = a.level; li.textContent = a.text; ul.append(li); });
+  box.append(ul);
+  const b = document.createElement("button"); b.type = "button"; b.textContent = "Read shop report aloud"; b.onclick = () => speak(shopSpoken()); box.append(b);
+}
+
 // Things Jarvis does himself, without asking the AI. Returns true if handled.
 function localCommand(q) {
   const t = q.toLowerCase().replace(/^jarvis[, ]+/, "").replace(/[.!?]+$/, "").trim();
@@ -195,6 +268,10 @@ function localCommand(q) {
   }
   if ((m = t.match(/^open (\w+)$/)) && SITES[m[1]]) {
     openPage(SITES[m[1]], m[1]);
+    return true;
+  }
+  if (/shop (?:report|status|update|watch)|how(?:'s| is) the shop|check (?:on )?the shop/.test(t)) {
+    speak(shopSpoken());
     return true;
   }
   if (/^what(?:'s| is) the time$|^what time is it$/.test(t)) {
@@ -293,8 +370,12 @@ $("voice").onchange = () => {
 };
 $("testvoice").onclick = () => speak("Good evening, sir. How may I be of service?");
 fillVoices();
+drawShop();
+setInterval(drawShop, 30000);
+window.addEventListener("storage", drawShop);
+document.addEventListener("visibilitychange", drawShop);
 
-$("brief").onclick = () => ask("Brief me on my day: what is on, what matters most, and one thing I might be overlooking.");
+$("brief").onclick = () => ask("Brief me on my day, including the shop if there is shop data: what is on, what matters most, and one thing I might be overlooking.");
 
 $("form").onsubmit = e => {
   e.preventDefault();
