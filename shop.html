@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop Manager</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#162033;--mute:#5b6b82;--line:#d8dfe9;--accent:#1b6ef3;--accent-ink:#fff;--warn-bg:#fff1ef;--warn-ink:#a1261b;--note-bg:#eef4ff;--ok:#1a7f4b}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1522;--card:#16202f;--ink:#e8eef8;--mute:#9fb0c8;--line:#2a3a52;--accent:#5aa2ff;--accent-ink:#06121f;--warn-bg:#3a1c1a;--warn-ink:#ffb4ab;--note-bg:#1b2b45;--ok:#5fd394}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+nav{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);display:flex;gap:4px;align-items:center;padding:8px 12px;overflow-x:auto;white-space:nowrap}
+nav a{padding:8px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:600}
+nav a.on{background:var(--note-bg);color:var(--accent)}
+nav .brand{font-weight:800;margin-right:8px}
+nav .sp{flex:1}
+main{max-width:1100px;margin:0 auto;padding:16px 16px 64px}
+h1{font-size:1.4rem;margin:4px 0 12px}
+h2{font-size:1.05rem;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+label{display:block;font-weight:600;margin:10px 0 4px}
+input,textarea,select{width:100%;font:inherit;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=checkbox]{width:auto}
+textarea{min-height:80px;resize:vertical}
+button,.btn{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
+button.primary,.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+button.danger{color:var(--warn-ink)}
+button.small,.btn.small{padding:5px 10px;font-size:.9rem}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1 1 180px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.mute{color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font-size:1.5rem}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;align-items:start}
+.col{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.col h2{display:flex;justify-content:space-between}
+.job{display:block;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;color:var(--ink);text-decoration:none}
+.job small{color:var(--mute);display:block}
+.pill{display:inline-block;font-size:.78rem;padding:2px 8px;border-radius:999px;background:var(--note-bg);color:var(--accent);font-weight:700}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+td input,td select{padding:6px 8px}
+.num{text-align:right}
+table.lines{min-width:620px}
+table.lines td:nth-child(2){min-width:200px}
+.totals{margin-left:auto;max-width:300px}
+.totals div{display:flex;justify-content:space-between;padding:3px 0}
+.totals .grand{font-weight:800;font-size:1.15rem;border-top:2px solid var(--ink);margin-top:4px;padding-top:6px}
+.safety{background:var(--warn-bg);color:var(--warn-ink);padding:10px 12px;border-radius:8px;margin:10px 0;font-weight:600}
+.note{background:var(--note-bg);padding:10px 12px;border-radius:8px;margin:10px 0}
+.ok{color:var(--ok);font-weight:700}
+.list a.item{display:flex;justify-content:space-between;gap:8px;padding:10px 4px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+.doc{background:#fff;color:#000;padding:28px;border-radius:12px;border:1px solid var(--line)}
+.doc table th,.doc table td{border-bottom:1px solid #ccc}
+@media print{nav,.noprint{display:none!important}body{background:#fff}main{padding:0;max-width:none}.doc{border:0;padding:0}}
+</style>
+</head>
+<body>
+<nav class="noprint" id="nav"></nav>
+<main id="view"></main>
+<script>
+const KB = [
+ {
+  "keywords": [
+   "cold start",
+   "p0016",
+   "phaser",
+   "rattle",
+   "timing"
+  ],
+  "finding": "Camshaft/crankshaft timing correlation or cam phaser rattle on cold startup",
+  "causes": [
+   {
+    "cause": "Worn VCT cam phasers or timing chain stretch",
+    "confidence": "High",
+    "bay_test": "Check cam/crank correlation PIDs on cold start; inspect oil pressure & phaser command"
+   },
+   {
+    "cause": "Low engine oil level or degraded viscosity",
+    "confidence": "Medium",
+    "bay_test": "Verify oil level/condition and inspect for sludge or restricted oil passages"
+   },
+   {
+    "cause": "Exhaust heat shield or starter drive noise",
+    "confidence": "Low",
+    "bay_test": "Listen with mechanic stethoscope near timing cover vs. bellhousing"
+   }
+  ],
+  "labor": 6.5,
+  "parts": [
+   "Timing chain kit & tensioners",
+   "VCT cam phasers (as needed)",
+   "Engine oil & filter service"
+  ],
+  "safety": "",
+  "msg": "Hi {name}, our tech noted symptoms on your {vehicle} that can point to timing or cam phaser wear. We recommend a targeted inspection first (about {labor} hrs est.) before recommending any parts. Reply YES to approve."
+ },
+ {
+  "keywords": [
+   "brake",
+   "braking",
+   "grind",
+   "pad",
+   "pulling",
+   "rotor",
+   "squeak",
+   "squeal",
+   "tie rod"
+  ],
+  "finding": "Brake friction/rotor wear or front steering/suspension wear affecting stopping & alignment",
+  "causes": [
+   {
+    "cause": "Worn brake pads and scored/grooved rotors",
+    "confidence": "High",
+    "bay_test": "Measure pad thickness (mm) and rotor thickness/runout; check caliper slide pins"
+   },
+   {
+    "cause": "Worn outer tie rod end or torn dust boot",
+    "confidence": "Medium",
+    "bay_test": "Check wheel play at 9 & 3 o'clock and inspect boots for grease loss or play"
+   },
+   {
+    "cause": "Sticking caliper piston or seized slide pin",
+    "confidence": "Low",
+    "bay_test": "Check inner vs. outer pad wear and rotor heat discoloration"
+   }
+  ],
+  "labor": 2.5,
+  "parts": [
+   "Brake pad set",
+   "Brake rotors",
+   "Outer tie rod end + front alignment check"
+  ],
+  "safety": "Brake or steering concern: inspect before the vehicle leaves the shop.",
+  "msg": "Hi {name}, our tech noted brake or steering symptoms on your {vehicle}. Because these affect stopping and handling, we'd like to inspect it and send you a clear estimate. Want us to get started today?"
+ },
+ {
+  "keywords": [
+   "backfire",
+   "backfiring",
+   "misfire",
+   "p0300",
+   "p0301",
+   "p0302",
+   "p0303",
+   "p0304",
+   "rough idle",
+   "shake"
+  ],
+  "finding": "Engine misfire under idle or load causing rough running and check-engine light",
+  "causes": [
+   {
+    "cause": "Worn spark plugs or failing ignition coil-on-plug",
+    "confidence": "High",
+    "bay_test": "Check mode $06 misfire counters and swap coil/plug to see if fault follows"
+   },
+   {
+    "cause": "Vacuum leak, cracked intake boot, or dirty MAF sensor",
+    "confidence": "Medium",
+    "bay_test": "Monitor short- and long-term fuel trims at idle vs. 2,500 RPM"
+   },
+   {
+    "cause": "Fuel injector delivery fault or weak fuel pressure",
+    "confidence": "Medium",
+    "bay_test": "Run fuel pressure/volume test and cylinder power balance check"
+   }
+  ],
+  "labor": 1.8,
+  "parts": [
+   "Ignition coil(s)",
+   "Iridium/platinum spark plugs",
+   "Intake/vacuum repair as needed"
+  ],
+  "safety": "",
+  "msg": "Hi {name}, your {vehicle} is showing signs of an engine misfire, which can strain the catalytic converter over time. We'll pinpoint the exact cause first and share clear pricing before starting repairs."
+ },
+ {
+  "keywords": [
+   "a/c",
+   "ac",
+   "air conditioner",
+   "air conditioning",
+   "blowing hot",
+   "compressor",
+   "refrigerant",
+   "warm air"
+  ],
+  "finding": "Air conditioning cooling loss or compressor/airflow issue",
+  "causes": [
+   {
+    "cause": "Low refrigerant charge from a leak or weak compressor clutch",
+    "confidence": "High",
+    "bay_test": "Check high/low manifold gauge pressures, compressor engagement, and UV/electronic leak check"
+   },
+   {
+    "cause": "Faulty blend door actuator, cabin filter restriction, or cooling fan issue",
+    "confidence": "Medium",
+    "bay_test": "Verify cabin airflow, vent temperature consistency, and condenser fan operation"
+   },
+   {
+    "cause": "Clogged condenser or pressure switch fault",
+    "confidence": "Low",
+    "bay_test": "Inspect condenser fins for debris/damage and read A/C pressure PIDs"
+   }
+  ],
+  "labor": 1.5,
+  "parts": [
+   "Refrigerant recharge/evac (if leak repaired)",
+   "A/C compressor or condenser (as tested)",
+   "Cabin air filter"
+  ],
+  "safety": "",
+  "msg": "Hi {name}, we're looking into why the A/C on your {vehicle} isn't cooling. We can run a pressure and system check first so you know the exact fix and cost before approving parts."
+ },
+ {
+  "keywords": [
+   "alternator",
+   "battery",
+   "charging",
+   "dead",
+   "no crank",
+   "slow crank"
+  ],
+  "finding": "Starting or charging system fault (battery state-of-health, alternator output, or cable drop)",
+  "causes": [
+   {
+    "cause": "Weak or sulfated battery or corroded/loose terminal connection",
+    "confidence": "High",
+    "bay_test": "Load/conductance test battery, inspect terminals, and check voltage drop across cables"
+   },
+   {
+    "cause": "Failing alternator diode/regulator or slipping serpentine belt",
+    "confidence": "Medium",
+    "bay_test": "Measure charging voltage under load (AC + headlights + blower) and check belt tension"
+   },
+   {
+    "cause": "Starter motor solenoid/brushes or parasitic draw",
+    "confidence": "Low",
+    "bay_test": "Check starter draw during cranking and measure millivolt/mA parasitic draw at rest"
+   }
+  ],
+  "labor": 1.2,
+  "parts": [
+   "12V battery",
+   "Alternator or starter (as tested)",
+   "Terminal cleaning/service"
+  ],
+  "safety": "",
+  "msg": "Hi {name}, we're testing the starting and charging system on your {vehicle} to find out why it struggles to start or hold a charge. We'll walk you through the results and your options before doing any work."
+ },
+ {
+  "keywords": [
+   "coolant",
+   "overheat",
+   "overheating",
+   "radiator",
+   "temp gauge",
+   "thermostat",
+   "water pump"
+  ],
+  "finding": "Cooling system temperature spike or coolant loss risk",
+  "causes": [
+   {
+    "cause": "Stuck-closed thermostat, low coolant, or external/internal leak",
+    "confidence": "High",
+    "bay_test": "Pressure-test cooling system, inspect hoses/radiator/water pump, and check thermostat opening temp"
+   },
+   {
+    "cause": "Inoperative radiator cooling fan or fan relay/fuse",
+    "confidence": "Medium",
+    "bay_test": "Command cooling fans on via scan tool/relay test and monitor coolant temp sensor"
+   },
+   {
+    "cause": "Trapped air pocket or water pump impeller wear",
+    "confidence": "Low",
+    "bay_test": "Bleed cooling system properly and check heater core/temperature stability"
+   }
+  ],
+  "labor": 2.0,
+  "parts": [
+   "Thermostat & gasket",
+   "Coolant exchange/top-off",
+   "Water pump, radiator, or hose (as needed)"
+  ],
+  "safety": "Overheating can destroy an engine quickly. Advise the customer not to drive it hot.",
+  "msg": "Hi {name}, your {vehicle} has cooling system concerns, and driving it hot can cause serious engine damage. We're testing the system and will send exact findings shortly."
+ },
+ {
+  "keywords": [
+   "bump",
+   "bushing",
+   "clunk",
+   "control arm",
+   "front end",
+   "shock",
+   "strut",
+   "sway bar",
+   "wheel bearing"
+  ],
+  "finding": "Suspension or wheel-end wear causing noise, vibration, or loose handling",
+  "causes": [
+   {
+    "cause": "Worn sway bar links/bushings or control arm bushings/ball joints",
+    "confidence": "High",
+    "bay_test": "Raise vehicle, check play with pry bar, and inspect rubber bushings for tearing"
+   },
+   {
+    "cause": "Leaking strut/shock absorber or worn wheel bearing/hub",
+    "confidence": "Medium",
+    "bay_test": "Inspect struts for fluid leaks/bounce and check wheel bearing noise/play"
+   },
+   {
+    "cause": "Uneven tire wear or loose subframe/mount hardware",
+    "confidence": "Low",
+    "bay_test": "Inspect tire tread wear patterns and check mounting torque"
+   }
+  ],
+  "labor": 2.2,
+  "parts": [
+   "Control arm / ball joint or sway bar link",
+   "Struts/shocks or wheel hub assembly (as needed)",
+   "Alignment check"
+  ],
+  "safety": "Suspension/steering concern: check ball joints and wheel bearings before release.",
+  "msg": "Hi {name}, we're inspecting the suspension and steering on your {vehicle} for the noise or handling issue you described. We'll share what's worn, how urgent it is, and clear pricing before starting."
+ },
+ {
+  "keywords": [
+   "flat",
+   "low pressure",
+   "nail",
+   "puncture",
+   "slow leak",
+   "tire",
+   "tire pressure",
+   "tpms",
+   "valve stem"
+  ],
+  "finding": "Tire pressure loss or TPMS warning (leak, valve, or sensor)",
+  "causes": [
+   {
+    "cause": "Puncture or slow leak in the tread, sidewall, or bead",
+    "confidence": "High",
+    "bay_test": "Inflate to spec and check with soapy water or a dunk test; inspect the inner tire"
+   },
+   {
+    "cause": "Leaking valve stem or valve core",
+    "confidence": "Medium",
+    "bay_test": "Apply soapy water to the stem and core and watch for bubbles"
+   },
+   {
+    "cause": "TPMS sensor fault or seal leak",
+    "confidence": "Low",
+    "bay_test": "Scan TPMS sensor IDs and pressures; check the sensor base and nut for leaks"
+   }
+  ],
+  "labor": 0.7,
+  "parts": [
+   "Tire plug/patch kit",
+   "Valve stem or core",
+   "TPMS sensor/service kit (as tested)"
+  ],
+  "safety": "Low or flat tires affect handling and braking. Check before the vehicle leaves.",
+  "msg": "Hi {name}, our tech is checking the tire pressure issue on your {vehicle}. We'll find the source of the leak first and tell you your options before doing any work."
+ },
+ {
+  "keywords": [
+   "check oil",
+   "low oil",
+   "maintenance light",
+   "oil change",
+   "oil leak",
+   "oil life",
+   "oil light",
+   "oil pressure",
+   "service due"
+  ],
+  "finding": "Oil level, pressure, or routine service concern",
+  "causes": [
+   {
+    "cause": "Low oil level from consumption or a leak",
+    "confidence": "High",
+    "bay_test": "Check level and condition; inspect the valve cover, oil pan, and rear main seal for leaks"
+   },
+   {
+    "cause": "Oil pressure sensor, pump, or filter fault",
+    "confidence": "Medium",
+    "bay_test": "Verify pressure with a mechanical gauge and compare it to the dash reading"
+   },
+   {
+    "cause": "Routine service due or maintenance reminder not reset",
+    "confidence": "Low",
+    "bay_test": "Check the service history and reset the reminder after service"
+   }
+  ],
+  "labor": 1.0,
+  "parts": [
+   "Engine oil & filter",
+   "Oil pressure sensor (as tested)",
+   "Gasket or seal for any leak found"
+  ],
+  "safety": "If the oil pressure warning is on, do not run the engine until it is checked.",
+  "msg": "Hi {name}, our tech is checking the oil concern on your {vehicle}. We'll check the level and pressure first and let you know what we find."
+ },
+ {
+  "keywords": [
+   "catalytic",
+   "cel",
+   "check engine",
+   "emissions",
+   "evap",
+   "gas cap",
+   "o2 sensor",
+   "oxygen sensor",
+   "p0171",
+   "p0172",
+   "p0420",
+   "p0455"
+  ],
+  "finding": "Check-engine light with an emissions or sensor-related code",
+  "causes": [
+   {
+    "cause": "Gas cap or EVAP system leak (P0455-type codes)",
+    "confidence": "Medium",
+    "bay_test": "Check the cap seal, then smoke-test the EVAP system"
+   },
+   {
+    "cause": "Failing O2 sensor or low catalyst efficiency (P0420-type codes)",
+    "confidence": "Medium",
+    "bay_test": "Check upstream and downstream O2 sensor waveforms before condemning the converter"
+   },
+   {
+    "cause": "Lean or rich condition from a vacuum leak or MAF issue (P0171/P0172-type codes)",
+    "confidence": "Medium",
+    "bay_test": "Check fuel trims at idle and 2,500 RPM and look for intake leaks"
+   }
+  ],
+  "labor": 1.0,
+  "parts": [
+   "Gas cap",
+   "O2 sensor (as tested)",
+   "Catalytic converter (only after testing)"
+  ],
+  "safety": "",
+  "msg": "Hi {name}, your {vehicle} has its check-engine light on. We'll read the codes and test the cause first, so you only pay for parts that are really needed."
+ },
+ {
+  "keywords": [
+   "alignment",
+   "loose steering",
+   "off center",
+   "shake",
+   "shaking",
+   "shimmy",
+   "steering wheel",
+   "uneven tire wear",
+   "vibrate",
+   "vibration",
+   "wanders",
+   "wobble"
+  ],
+  "finding": "Vibration or steering/alignment concern",
+  "causes": [
+   {
+    "cause": "Tire imbalance, out-of-round tire, or a belt separation",
+    "confidence": "High",
+    "bay_test": "Road-force balance the wheels and inspect the tires for bulges or uneven wear"
+   },
+   {
+    "cause": "Alignment out of spec or worn tie rods/ball joints",
+    "confidence": "Medium",
+    "bay_test": "Check play in the tie rods and ball joints, then run an alignment check"
+   },
+   {
+    "cause": "Warped brake rotor or worn wheel bearing",
+    "confidence": "Low",
+    "bay_test": "Check rotor runout and wheel bearing play"
+   }
+  ],
+  "labor": 1.5,
+  "parts": [
+   "Wheel balance service",
+   "Tie rod end or ball joint (as tested)",
+   "Alignment"
+  ],
+  "safety": "Steering or vibration concern: check tires, tie rods, and ball joints before release.",
+  "msg": "Hi {name}, our tech is looking into the steering/vibration concern on your {vehicle}. We'll check the tires and steering parts first and send you clear options."
+ },
+ {
+  "keywords": [
+   "clutch",
+   "cvt",
+   "delayed engagement",
+   "hard shift",
+   "harsh shift",
+   "shudder",
+   "slipping",
+   "transmission",
+   "won't shift"
+  ],
+  "finding": "Transmission or drivetrain shifting concern",
+  "causes": [
+   {
+    "cause": "Low, burnt, or degraded transmission fluid, or a leak",
+    "confidence": "High",
+    "bay_test": "Check fluid level and condition and inspect the pan, cooler lines, and seals"
+   },
+   {
+    "cause": "Shift solenoid, valve body, or worn clutch pack/clutch disc",
+    "confidence": "Medium",
+    "bay_test": "Scan transmission codes and live data; check line pressure"
+   },
+   {
+    "cause": "Torque converter shudder or CVT belt/chain wear",
+    "confidence": "Low",
+    "bay_test": "Road-test and watch the converter lock-up; check for a TSB on that model"
+   }
+  ],
+  "labor": 2.0,
+  "parts": [
+   "Transmission fluid service",
+   "Shift solenoid (as tested)",
+   "Clutch or converter (only after testing)"
+  ],
+  "safety": "",
+  "msg": "Hi {name}, our tech noted a shifting concern on your {vehicle}. We'll check the fluid and run the codes first, and explain the options before any repair."
+ },
+ {
+  "keywords": [
+   "blinker",
+   "blower",
+   "brake light",
+   "dome light",
+   "fuse",
+   "headlight",
+   "horn",
+   "power window",
+   "tail light",
+   "taillight",
+   "turn signal",
+   "window motor",
+   "wiper"
+  ],
+  "finding": "Electrical accessory, lighting, or wiper problem",
+  "causes": [
+   {
+    "cause": "Blown fuse or failed relay",
+    "confidence": "High",
+    "bay_test": "Check the fuse and relay with a test light and look for the cause of a repeat blow"
+   },
+   {
+    "cause": "Failed motor, bulb, or switch",
+    "confidence": "Medium",
+    "bay_test": "Test for power and ground at the component and command it with a scan tool"
+   },
+   {
+    "cause": "Wiring, ground, or connector corrosion",
+    "confidence": "Low",
+    "bay_test": "Inspect the connectors and do a voltage-drop test on the circuit"
+   }
+  ],
+  "labor": 0.8,
+  "parts": [
+   "Fuse or relay",
+   "Bulb, motor, or switch (as tested)",
+   "Connector or wiring repair"
+  ],
+  "safety": "Lights and wipers affect visibility. Fix before release if they do not work.",
+  "msg": "Hi {name}, our tech is checking the electrical issue on your {vehicle}. We'll test the circuit first and let you know the cause and your options."
+ },
+ {
+  "keywords": [
+   "cranks but",
+   "fuel pump",
+   "hard start",
+   "hesitation",
+   "no start",
+   "sputter",
+   "stall",
+   "stalling",
+   "won't start"
+  ],
+  "finding": "Engine starts hard, stalls, or cranks without starting",
+  "causes": [
+   {
+    "cause": "Fuel delivery fault (pump, relay, or pressure)",
+    "confidence": "High",
+    "bay_test": "Check fuel pressure with a gauge and listen for the pump when the key is on"
+   },
+   {
+    "cause": "Ignition or crank/cam position sensor fault",
+    "confidence": "Medium",
+    "bay_test": "Check for spark and for RPM signal while cranking; scan for codes"
+   },
+   {
+    "cause": "Immobilizer/security issue or air intake restriction",
+    "confidence": "Low",
+    "bay_test": "Check the security light behavior and inspect the air filter and intake"
+   }
+  ],
+  "labor": 1.5,
+  "parts": [
+   "Fuel pump or relay (as tested)",
+   "Crank/cam sensor (as tested)",
+   "Air filter"
+  ],
+  "safety": "",
+  "msg": "Hi {name}, our tech is looking into the starting problem on your {vehicle}. We'll test fuel, spark, and codes first and share the findings before any repairs."
+ }
+];
+const MODEL = "gemini-3.5-flash-lite";
+const STATUSES = ["Waiting","Diagnosing","Awaiting approval","In repair","Ready for pickup","Picked up"];
+const SYSTEM = "You are an experienced master automotive technician helping a shop write repair tickets. You give ranked possible causes and concrete bay tests. You never state something as fact that the technician's notes do not say, and you never invent prices.";
+const DISCLAIMER = "Suggestions only. Verify every finding with testing before quoting or repairing.";
+
+// ---------- storage (one place to swap for a cloud database later)
+const DB = {
+  load() { try { const d = JSON.parse(localStorage.getItem("shopData")); if (d) return d; } catch {} return null; },
+  save(d) { try { localStorage.setItem("shopData", JSON.stringify(d)); } catch { toast("Could not save. Browser storage may be full or blocked."); } }
+};
+let S = DB.load() || {v: 1, shop: {name: "My Shop", phone: "", labor: 120, tax: 0, taxLabor: false, remindMonths: 6,
+  terms: "Estimate only. Final price may change if additional work is needed. We will contact you for approval before doing any extra work."},
+  customers: [], vehicles: [], jobs: []};
+const save = () => DB.save(S);
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const money = n => "$" + (Number(n) || 0).toFixed(2);
+const now = () => new Date().toISOString();
+const fmtDT = s => s ? new Date(s).toLocaleString([], {dateStyle: "medium", timeStyle: s.includes("T") ? "short" : undefined}) : "";
+const fmtD = s => s ? new Date(s).toLocaleDateString([], {dateStyle: "medium"}) : "";
+const byId = (arr, id) => arr.find(x => x.id === id);
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} return null; };
+
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else if (k === "value") e.value = v;
+    else if (k.startsWith("on")) e[k] = v;
+    else if (v === true) e.setAttribute(k, "");
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  kids.flat().forEach(k => { if (k != null && k !== false) e.append(k); });
+  return e;
+}
+function toast(msg) { const t = el("div", {class: "note", text: msg, style: "position:fixed;left:12px;right:12px;bottom:12px;z-index:9;max-width:500px;margin:auto"}); document.body.append(t); setTimeout(() => t.remove(), 3500); }
+function field(label, input) { return el("div", {}, el("label", {text: label}), input); }
+function txt(value, onchange, attrs = {}) { const i = el("input", {type: "text", value: value ?? "", ...attrs}); i.onchange = () => onchange(i.value.trim()); return i; }
+function area(value, onchange, attrs = {}) { const a = el("textarea", {value: value ?? "", ...attrs}); a.onchange = () => onchange(a.value); return a; }
+function select(opts, value, onchange) { const s = el("select", {}, opts.map(o => el("option", {value: o, text: o}))); s.value = value; s.onchange = () => onchange(s.value); return s; }
+function view(...kids) { $("view").replaceChildren(...kids.flat(Infinity).filter(k => k != null && k !== false)); window.scrollTo(0, 0); }
+const $ = id => document.getElementById(id);
+
+// ---------- money
+function totals(job) {
+  let parts = 0, labor = 0, fees = 0;
+  for (const l of job.lines) { const a = (Number(l.qty) || 0) * (Number(l.price) || 0); if (l.type === "part") parts += a; else if (l.type === "labor") labor += a; else fees += a; }
+  const taxable = parts + (S.shop.taxLabor ? labor : 0);
+  const tax = taxable * (Number(S.shop.tax) || 0) / 100;
+  return {parts, labor, fees, tax, total: parts + labor + fees + tax};
+}
+const custOf = j => byId(S.customers, j.customerId) || {name: "(deleted)", phone: ""};
+const vehOf = j => byId(S.vehicles, j.vehicleId) || {desc: "(deleted)"};
+function logit(job, text) { job.log.push({t: now(), text}); }
+
+// ---------- Basic diagnosis (same rules as the Python/web ticket tool)
+function hits(notes, kws) {
+  return [...kws].sort().filter(kw => new RegExp("(^|[^a-z0-9])" + kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:s|es|d|ed|ing)?(?![a-z0-9])").test(notes));
+}
+function basicTicket(vehicle, notes, name) {
+  const lc = notes.toLowerCase();
+  let best = null, bestHits = [];
+  for (const e of KB) { const h = hits(lc, e.keywords); if (h.length > bestHits.length) { best = e; bestHits = h; } }
+  if (!best) return {mode: "Basic", finding: "No known pattern matched. Structured diagnosis needed",
+    causes: [{cause: "Primary system fault or sensor/actuator issue matching the symptom", confidence: "Medium", bay_test: "Reproduce symptom, scan DTCs + freeze frame, and verify power, ground, and signal"},
+             {cause: "Secondary fault, fluid/wear issue, or applicable TSB", confidence: "Low", bay_test: "Check related fuses, connectors, fluid levels, and service bulletins"}],
+    labor: 1.0, parts: ["Diagnostic time first; parts confirmed after testing"], safety: "", matched: [],
+    note: "Basic mode didn't recognise this problem. Premium mode handles any problem."};
+  return {mode: "Basic", finding: best.finding, causes: best.causes, labor: best.labor, parts: best.parts, safety: best.safety, matched: bestHits, note: ""};
+}
+async function aiTicket(vehicle, notes, key) {
+  const prompt = `Vehicle: ${vehicle}
+Technician notes: ${notes}
+
+Reply with ONLY a JSON object with these keys:
+"primary_finding": one sentence describing the most likely problem area,
+"ranked_causes": a list of 2 to 4 objects with "cause", "confidence" (High, Medium or Low) and "bay_test" (a specific test the tech can do),
+"estimated_labor_hours": a rough number for diagnosis plus the likely repair,
+"suggested_parts": a list of parts to check or quote,
+"safety_note": a short warning if this could affect brakes, steering, fuel, fire risk or overheating, otherwise "".`;
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+    method: "POST", headers: {"Content-Type": "application/json", "x-goog-api-key": key},
+    body: JSON.stringify({systemInstruction: {parts: [{text: SYSTEM}]}, contents: [{role: "user", parts: [{text: prompt}]}], generationConfig: {responseMimeType: "application/json"}})
+  });
+  const data = await res.json();
+  if (!res.ok) throw Object.assign(new Error((data.error && data.error.message) || "request failed"), {code: res.status});
+  let text = data.candidates[0].content.parts.map(p => p.text || "").join("").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  const d = JSON.parse(text);
+  const causes = (d.ranked_causes || []).map(c => { const s = String(c.confidence || "Medium"); const n = s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+    return {cause: String(c.cause || "").trim(), confidence: ["High", "Medium", "Low"].includes(n) ? n : "Medium", bay_test: String(c.bay_test || "").trim()}; }).filter(c => c.cause).slice(0, 4);
+  const finding = String(d.primary_finding || "").trim();
+  if (!finding || !causes.length) throw new Error("incomplete answer");
+  return {mode: "Premium (AI)", finding, causes, labor: parseFloat(d.estimated_labor_hours) || 0, parts: (d.suggested_parts || []).map(String), safety: String(d.safety_note || "").trim(), matched: [], note: ""};
+}
+
+// ---------- text templates
+function smsLink(phone, body) { return "sms:" + String(phone || "").replace(/[^\d+]/g, "") + "?&body=" + encodeURIComponent(body); }
+function templates(job) {
+  const c = custOf(job), v = vehOf(job), first = (c.name || "there").split(" ")[0], sh = S.shop.name, t = totals(job);
+  const contact = S.shop.phone ? " Call us at " + S.shop.phone + "." : "";
+  return {
+    "Estimate ready": `Hi ${first}, the estimate for your ${v.desc} is ${money(t.total)}. Reply YES to approve the work.${contact} - ${sh}`,
+    "Appointment reminder": `Hi ${first}, reminder: your ${v.desc} is booked with ${sh}${job.scheduled ? " on " + fmtDT(job.scheduled) : ""}. Reply if you need to change it.`,
+    "Quick update": `Hi ${first}, quick update on your ${v.desc}: `,
+    "Ready for pickup": `Hi ${first}, your ${v.desc} is ready for pickup. Total due: ${money(t.total)}.${contact} - ${sh}`
+  };
+}
+
+// ---------- layout / routing
+function renderNav() {
+  const h = location.hash || "#/";
+  const link = (href, label, match) => el("a", {href, class: match(h) ? "on" : "", text: label});
+  $("nav").replaceChildren(el("span", {class: "brand", text: S.shop.name}),
+    link("#/", "Board", h => h === "#/" || h === "" || h.startsWith("#/job")), link("#/customers", "Customers", h => h.startsWith("#/customer")),
+    link("#/schedule", "Schedule", h => h === "#/schedule"), link("#/reminders", "Reminders", h => h === "#/reminders"), link("#/settings", "Settings", h => h === "#/settings"),
+    el("span", {class: "sp"}), el("a", {href: "#/new", class: "btn primary small", text: "+ New job"}));
+}
+function route() {
+  renderNav();
+  const [, page, id, extra] = (location.hash || "#/").split("/");
+  if (!page) return viewBoard();
+  if (page === "customers") return viewCustomers();
+  if (page === "customer") return viewCustomer(id);
+  if (page === "job") return viewJob(id);
+  if (page === "new") return viewNew();
+  if (page === "schedule") return viewSchedule();
+  if (page === "reminders") return viewReminders();
+  if (page === "settings") return viewSettings();
+  if (page === "doc") return viewDoc(id, extra);
+  viewBoard();
+}
+window.addEventListener("hashchange", route);
+
+// ---------- board
+function jobCard(j) {
+  const c = custOf(j), v = vehOf(j), t = totals(j);
+  return el("a", {class: "job", href: "#/job/" + j.id}, el("b", {text: v.desc}), el("small", {text: c.name}), el("small", {text: j.concern.slice(0, 60)}),
+    t.total ? el("small", {text: money(t.total) + (j.paid ? " - paid" : "")}) : "", j.bay ? el("small", {text: "Bay: " + j.bay}) : "");
+}
+function viewBoard() {
+  const open = S.jobs.filter(j => j.status !== "Picked up");
+  const unpaid = S.jobs.filter(j => !j.paid && (j.status === "Ready for pickup" || j.status === "Picked up")).reduce((s, j) => s + totals(j).total, 0);
+  const today = new Date().toISOString().slice(0, 10);
+  const stat = (n, l) => el("div", {class: "stat"}, el("b", {text: String(n)}), el("span", {class: "mute", text: l}));
+  view(el("h1", {text: "Job board"}),
+    el("div", {class: "stats"}, stat(open.length, "Open jobs"), stat(S.jobs.filter(j => j.status === "Awaiting approval").length, "Awaiting approval"),
+      stat(S.jobs.filter(j => j.status === "Ready for pickup").length, "Ready for pickup"), stat(S.jobs.filter(j => (j.scheduled || "").slice(0, 10) === today && j.status === "Waiting").length, "Booked for today"), stat(money(unpaid), "Unpaid")),
+    S.jobs.length ? "" : el("div", {class: "note", text: "No jobs yet. Tap + New job to add your first car."}),
+    el("div", {class: "board"}, STATUSES.filter(s => s !== "Picked up").map(s => {
+      const js = S.jobs.filter(j => j.status === s);
+      return el("div", {class: "col"}, el("h2", {}, s, el("span", {class: "pill", text: String(js.length)})), js.map(jobCard));
+    })),
+    el("div", {class: "card", style: "margin-top:14px"}, el("h2", {text: "Recently picked up"}),
+      S.jobs.filter(j => j.status === "Picked up").sort((a, b) => (b.doneAt || "").localeCompare(a.doneAt || "")).slice(0, 8).map(jobCard)));
+}
+
+// ---------- new job
+function viewNew() {
+  const f = {name: "", phone: "", vehicle: "", mileage: "", concern: "", scheduled: ""};
+  const dl = el("datalist", {id: "custlist"}, S.customers.map(c => el("option", {value: c.name})));
+  const vdl = el("datalist", {id: "vehlist"});
+  const phone = txt("", v => f.phone = v, {type: "tel", placeholder: "Needed to text them"});
+  const name = txt("", v => {
+    f.name = v;
+    const c = S.customers.find(x => x.name.toLowerCase() === v.toLowerCase());
+    if (c) { if (!phone.value) phone.value = c.phone || ""; f.phone = phone.value; vdl.replaceChildren(...S.vehicles.filter(x => x.customerId === c.id).map(x => el("option", {value: x.desc}))); }
+  }, {list: "custlist", autocomplete: "off", placeholder: "Start typing. Existing customers appear."});
+  const form = el("form", {class: "card"},
+    field("Customer name", name), dl, field("Phone", phone),
+    field("Vehicle (year make model)", txt("", v => f.vehicle = v, {list: "vehlist", placeholder: "2019 Toyota Camry"})), vdl,
+    field("Mileage (optional)", txt("", v => f.mileage = v, {inputmode: "numeric"})),
+    field("What's wrong? (customer's words / tech notes)", area("", v => f.concern = v)),
+    field("Booked for (optional)", el("input", {type: "datetime-local", onchange: e => f.scheduled = e.target.value})),
+    el("div", {class: "actions"}, el("button", {class: "primary", text: "Create job"}), el("a", {class: "btn", href: "#/", text: "Cancel"})));
+  form.onsubmit = e => {
+    e.preventDefault();
+    for (const i of form.querySelectorAll("input,textarea")) i.dispatchEvent(new Event("change"));
+    if (!f.name || !f.vehicle) return toast("Customer name and vehicle are required.");
+    let c = S.customers.find(x => x.name.toLowerCase() === f.name.toLowerCase());
+    if (!c) { c = {id: uid(), name: f.name, phone: f.phone, email: "", notes: ""}; S.customers.push(c); } else if (f.phone) c.phone = f.phone;
+    let v = S.vehicles.find(x => x.customerId === c.id && x.desc.toLowerCase() === f.vehicle.toLowerCase());
+    if (!v) { v = {id: uid(), customerId: c.id, desc: f.vehicle, vin: "", plate: "", lastReminded: ""}; S.vehicles.push(v); }
+    const job = {id: uid(), customerId: c.id, vehicleId: v.id, status: "Waiting", bay: "", tech: "", created: now(), scheduled: f.scheduled, concern: f.concern, mileage: f.mileage, ticket: null, lines: [], estimate: "", paid: "", log: []};
+    logit(job, "Job created"); S.jobs.push(job); save();
+    location.hash = "#/job/" + job.id;
+  };
+  view(el("h1", {text: "New job"}), form);
+}
+
+// ---------- job detail
+function viewJob(id) {
+  const job = byId(S.jobs, id);
+  if (!job) return view(el("div", {class: "card", text: "Job not found."}));
+  const c = custOf(job), v = vehOf(job);
+  const upd = () => { save(); };
+  const totalsBox = el("div", {class: "totals"});
+  const drawTotals = () => {
+    const t = totals(job);
+    totalsBox.replaceChildren(el("div", {}, el("span", {text: "Parts"}), el("span", {text: money(t.parts)})), el("div", {}, el("span", {text: "Labor"}), el("span", {text: money(t.labor)})),
+      t.fees ? el("div", {}, el("span", {text: "Fees"}), el("span", {text: money(t.fees)})) : "",
+      el("div", {}, el("span", {text: "Tax (" + (S.shop.tax || 0) + "%)"}), el("span", {text: money(t.tax)})), el("div", {class: "grand"}, el("span", {text: "Total"}), el("span", {text: money(t.total)})));
+  };
+  const setStatus = s => { job.status = s; if (s === "Picked up") job.doneAt = now(); logit(job, "Status: " + s); upd(); viewJob(id); };
+
+  const tbody = el("tbody");
+  const drawLines = () => {
+    tbody.replaceChildren(...job.lines.map((l, i) => {
+      const num = (k, step) => { const n = el("input", {type: "number", step, min: "0", value: String(l[k])}); n.oninput = () => { l[k] = parseFloat(n.value) || 0; upd(); drawTotals(); amt.textContent = money(l.qty * l.price); }; return n; };
+      const amt = el("td", {class: "num", text: money(l.qty * l.price)});
+      return el("tr", {}, el("td", {}, el("span", {class: "pill", text: l.type})),
+        el("td", {}, txt(l.desc, x => { l.desc = x; upd(); }, {"aria-label": "Description"})), el("td", {style: "width:90px"}, num("qty", "0.1")), el("td", {style: "width:110px"}, num("price", "0.01")), amt,
+        el("td", {}, el("button", {class: "small danger", type: "button", text: "x", "aria-label": "Remove line", onclick: () => { job.lines.splice(i, 1); upd(); drawLines(); drawTotals(); }})));
+    }));
+  };
+  const addLine = type => { job.lines.push({type, desc: "", qty: 1, price: type === "labor" ? Number(S.shop.labor) || 0 : 0}); upd(); drawLines(); drawTotals(); };
+
+  const ticketBox = el("div");
+  const drawTicket = () => {
+    const t = job.ticket;
+    ticketBox.replaceChildren(!t ? el("p", {class: "mute", text: "Run a diagnosis helper to get ranked causes, bay tests and suggested parts."}) : el("div", {},
+      el("p", {}, el("b", {text: "Finding: "}), t.finding + " ", el("span", {class: "pill", text: t.mode})),
+      t.matched && t.matched.length ? el("p", {class: "mute", text: "Matched on: " + t.matched.join(", ")}) : "",
+      t.safety ? el("div", {class: "safety", text: "Safety: " + t.safety}) : "", t.note ? el("div", {class: "note", text: t.note}) : "",
+      el("ol", {}, t.causes.map(x => el("li", {}, el("b", {text: "[" + x.confidence + "] "}), x.cause, el("div", {class: "mute", text: "Test: " + x.bay_test})))),
+      el("p", {class: "mute", text: "Parts to check: " + t.parts.join("; ")}),
+      el("div", {class: "actions"}, el("button", {class: "small", type: "button", text: "Add suggested labor + parts to estimate", onclick: () => {
+        job.lines.push({type: "labor", desc: "Diagnosis + repair: " + t.finding.slice(0, 80), qty: Number(t.labor) || 1, price: Number(S.shop.labor) || 0});
+        t.parts.forEach(p => job.lines.push({type: "part", desc: p, qty: 1, price: 0}));
+        logit(job, "Added suggested lines (labor is a rough estimate; set real prices)"); upd(); drawLines(); drawTotals(); toast("Added. Set the real part prices and check the hours.");
+      }})), el("p", {class: "mute", text: DISCLAIMER})));
+  };
+  const runDiag = async premium => {
+    const notes = job.concern || ""; if (!notes.trim()) return toast("Write the concern first.");
+    let t;
+    if (premium) {
+      const key = store("repairKey");
+      if (!key) return toast("Add your Gemini key in Settings first.");
+      diagBtns.forEach(b => b.disabled = true); ticketBox.replaceChildren(el("p", {class: "mute", text: "Thinking..."}));
+      try { t = await aiTicket(v.desc, notes, key); } catch (e) { t = basicTicket(v.desc, notes); t.note = "AI unavailable (" + (e.code ? e.code + ": " : "") + String(e.message).slice(0, 140) + "). Basic matching was used."; }
+      diagBtns.forEach(b => b.disabled = false);
+    } else t = basicTicket(v.desc, notes);
+    job.ticket = t; logit(job, "Diagnosis helper run (" + t.mode + ")"); upd(); drawTicket();
+  };
+  const diagBtns = [el("button", {type: "button", text: "Suggest causes (Basic)", onclick: () => runDiag(false)}), el("button", {type: "button", text: "Suggest causes (AI)", onclick: () => runDiag(true)})];
+
+  const msg = area("", () => {}, {placeholder: "Pick a template, edit it, then send from your phone."});
+  const tpls = templates(job);
+  const sendRow = el("div", {class: "actions"}, ...Object.keys(tpls).map(k => el("button", {class: "small", type: "button", text: k, onclick: () => { msg.value = templates(job)[k]; }})));
+  const copyBtn = el("button", {class: "small", type: "button", text: "Copy", onclick: async () => { try { await navigator.clipboard.writeText(msg.value); copyBtn.textContent = "Copied"; } catch { msg.select(); copyBtn.textContent = "Press Ctrl+C"; } setTimeout(() => copyBtn.textContent = "Copy", 1600); }});
+  const smsBtn = el("a", {class: "btn small primary", href: "#", text: "Open in Messages", onclick: e => { e.currentTarget.href = smsLink(c.phone, msg.value); logit(job, "Text prepared"); upd(); }});
+
+  view(
+    el("p", {}, el("a", {href: "#/", text: "< Board"})),
+    el("div", {class: "card"}, el("h1", {text: v.desc}),
+      el("p", {}, el("a", {href: "#/customer/" + c.id, text: c.name}), c.phone ? " - " + c.phone : " - no phone saved", job.mileage ? " - " + job.mileage + " mi" : ""),
+      el("div", {class: "row"}, field("Status", select(STATUSES, job.status, setStatus)), field("Bay", txt(job.bay, x => { job.bay = x; upd(); })), field("Tech", txt(job.tech, x => { job.tech = x; upd(); })),
+        field("Booked for", el("input", {type: "datetime-local", value: job.scheduled || "", onchange: e => { job.scheduled = e.target.value; upd(); }}))),
+      field("Concern / tech notes", area(job.concern, x => { job.concern = x; upd(); }))),
+    el("div", {class: "card"}, el("h2", {text: "Diagnosis helper"}), el("div", {class: "actions"}, diagBtns), ticketBox),
+    el("div", {class: "card"}, el("h2", {text: "Estimate / invoice"}),
+      el("div", {style: "overflow-x:auto"}, el("table", {class: "lines"}, el("thead", {}, el("tr", {}, ["Type", "Description", "Qty / hrs", "Price", "Amount", ""].map(h => el("th", {text: h})))), tbody)),
+      el("div", {class: "actions"}, ["labor", "part", "fee"].map(t => el("button", {class: "small", type: "button", text: "+ " + t, onclick: () => addLine(t)}))),
+      totalsBox,
+      el("div", {class: "row", style: "margin-top:10px"}, field("Estimate status", select(["Draft", "Sent", "Approved", "Declined"], job.estimate || "Draft", x => { job.estimate = x; logit(job, "Estimate: " + x); upd(); })),
+        field("Payment", select(["Unpaid", "Paid - cash", "Paid - card", "Paid - check", "Paid - other"], job.paid || "Unpaid", x => { job.paid = x === "Unpaid" ? "" : x; logit(job, "Payment: " + x); upd(); }))),
+      el("div", {class: "actions"}, el("a", {class: "btn", href: "#/doc/" + job.id + "/estimate", text: "View / print estimate"}), el("a", {class: "btn", href: "#/doc/" + job.id + "/invoice", text: "View / print invoice"}))),
+    el("div", {class: "card"}, el("h2", {text: "Message the customer"}), sendRow, msg, el("div", {class: "actions"}, copyBtn, smsBtn),
+      el("p", {class: "mute", text: "Texts open in your own Messages app, so you send them yourself. Only text customers who agreed to be texted."})),
+    el("div", {class: "card"}, el("h2", {text: "History"}), el("ul", {}, [...job.log].reverse().slice(0, 12).map(l => el("li", {class: "mute", text: fmtDT(l.t) + " - " + l.text}))),
+      el("div", {class: "actions"}, el("button", {class: "small danger", text: "Delete job", onclick: () => { if (confirm("Delete this job and its estimate?")) { S.jobs = S.jobs.filter(j => j.id !== id); save(); location.hash = "#/"; } }})))
+  );
+  drawLines(); drawTotals(); drawTicket();
+}
+
+// ---------- printable estimate / invoice
+function viewDoc(id, kind) {
+  const job = byId(S.jobs, id); if (!job) return view(el("div", {class: "card", text: "Not found."}));
+  const c = custOf(job), v = vehOf(job), t = totals(job), isInv = kind === "invoice";
+  view(el("div", {class: "noprint actions"}, el("a", {class: "btn", href: "#/job/" + id, text: "< Back"}), el("button", {class: "primary", text: "Print / save as PDF", onclick: () => window.print()})),
+    el("div", {class: "doc"},
+      el("h1", {text: S.shop.name}), S.shop.phone ? el("div", {text: S.shop.phone}) : "",
+      el("h2", {style: "margin-top:16px", text: (isInv ? "INVOICE" : "ESTIMATE") + " #" + job.id.slice(0, 6).toUpperCase()}), el("div", {text: "Date: " + fmtD(now())}),
+      el("p", {}, el("b", {text: "Customer: "}), c.name, c.phone ? " - " + c.phone : "", el("br"), el("b", {text: "Vehicle: "}), v.desc, job.mileage ? " - " + job.mileage + " mi" : ""),
+      el("p", {}, el("b", {text: "Concern: "}), job.concern),
+      el("table", {}, el("thead", {}, el("tr", {}, ["Description", "Qty", "Price", "Amount"].map((h, i) => el("th", {class: i ? "num" : "", text: h})))),
+        el("tbody", {}, job.lines.map(l => el("tr", {}, el("td", {text: l.desc || l.type}), el("td", {class: "num", text: String(l.qty)}), el("td", {class: "num", text: money(l.price)}), el("td", {class: "num", text: money(l.qty * l.price)}))))),
+      el("div", {class: "totals", style: "margin-top:12px"}, el("div", {}, el("span", {text: "Subtotal"}), el("span", {text: money(t.parts + t.labor + t.fees)})), el("div", {}, el("span", {text: "Tax"}), el("span", {text: money(t.tax)})),
+        el("div", {class: "grand"}, el("span", {text: isInv ? "Total due" : "Estimated total"}), el("span", {text: money(t.total)}))),
+      isInv && job.paid ? el("p", {class: "ok", text: "PAID - " + job.paid.replace("Paid - ", "")}) : "",
+      !isInv ? el("p", {style: "margin-top:16px;font-size:.9rem", text: S.shop.terms}) : "")
+  );
+}
+
+// ---------- customers
+function viewCustomers() {
+  const q = el("input", {type: "search", placeholder: "Search name, phone or vehicle"});
+  const list = el("div", {class: "list"});
+  const draw = () => {
+    const s = q.value.toLowerCase();
+    const rows = S.customers.filter(c => !s || c.name.toLowerCase().includes(s) || (c.phone || "").includes(s) || S.vehicles.some(v => v.customerId === c.id && v.desc.toLowerCase().includes(s)))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    list.replaceChildren(...(rows.length ? rows.map(c => el("a", {class: "item", href: "#/customer/" + c.id}, el("span", {text: c.name}),
+      el("span", {class: "mute", text: S.vehicles.filter(v => v.customerId === c.id).map(v => v.desc).join(", ") || c.phone || ""}))) : [el("p", {class: "mute", text: "No customers found. Add one by creating a job."})]));
+  };
+  q.oninput = draw;
+  view(el("h1", {text: "Customers"}), el("div", {class: "card"}, q, list)); draw();
+}
+function viewCustomer(id) {
+  const c = byId(S.customers, id); if (!c) return view(el("div", {class: "card", text: "Customer not found."}));
+  const vs = S.vehicles.filter(v => v.customerId === id), js = S.jobs.filter(j => j.customerId === id).sort((a, b) => b.created.localeCompare(a.created));
+  view(el("p", {}, el("a", {href: "#/customers", text: "< Customers"})),
+    el("div", {class: "card"}, el("h1", {text: c.name}),
+      el("div", {class: "row"}, field("Name", txt(c.name, x => { if (x) { c.name = x; save(); } })), field("Phone", txt(c.phone, x => { c.phone = x; save(); }, {type: "tel"})), field("Email", txt(c.email, x => { c.email = x; save(); }, {type: "email"}))),
+      field("Notes", area(c.notes, x => { c.notes = x; save(); })),
+      el("div", {class: "actions"}, c.phone ? el("a", {class: "btn small", href: "tel:" + c.phone.replace(/[^\d+]/g, ""), text: "Call"}) : "",
+        el("button", {class: "small danger", text: "Delete customer", onclick: () => { if (js.length) return toast("Delete or keep their jobs first. This customer has job history."); if (confirm("Delete this customer?")) { S.customers = S.customers.filter(x => x.id !== id); S.vehicles = S.vehicles.filter(v => v.customerId !== id); save(); location.hash = "#/customers"; } }}))),
+    el("div", {class: "card"}, el("h2", {text: "Vehicles"}), vs.length ? vs.map(v => el("div", {class: "row", style: "margin-bottom:8px"}, txt(v.desc, x => { if (x) { v.desc = x; save(); } }), txt(v.vin, x => { v.vin = x; save(); }, {placeholder: "VIN"}), txt(v.plate, x => { v.plate = x; save(); }, {placeholder: "Plate"}))) : el("p", {class: "mute", text: "None yet."})),
+    el("div", {class: "card"}, el("h2", {text: "Repair history"}), js.length ? el("div", {class: "list"}, js.map(j => el("a", {class: "item", href: "#/job/" + j.id}, el("span", {text: vehOf(j).desc + " - " + (j.concern || "").slice(0, 50)}), el("span", {class: "mute", text: fmtD(j.created) + " - " + j.status + " - " + money(totals(j).total)})))) : el("p", {class: "mute", text: "No jobs yet."})));
+}
+
+// ---------- schedule
+function viewSchedule() {
+  const today = new Date().toISOString().slice(0, 10);
+  const js = S.jobs.filter(j => j.scheduled && j.status !== "Picked up").sort((a, b) => a.scheduled.localeCompare(b.scheduled));
+  const groups = {};
+  js.forEach(j => { const d = j.scheduled.slice(0, 10); (groups[d] = groups[d] || []).push(j); });
+  view(el("h1", {text: "Schedule"}), Object.keys(groups).length ? Object.keys(groups).map(d => el("div", {class: "card"},
+    el("h2", {text: (d === today ? "Today - " : d < today ? "Past due - " : "") + fmtD(d + "T12:00")}),
+    el("div", {class: "list"}, groups[d].map(j => el("a", {class: "item", href: "#/job/" + j.id}, el("span", {text: (j.scheduled.includes("T") ? new Date(j.scheduled).toLocaleTimeString([], {timeStyle: "short"}) + "  " : "") + vehOf(j).desc + " - " + custOf(j).name}), el("span", {class: "pill", text: j.status})))))) :
+    el("div", {class: "note", text: "Nothing booked. Set 'Booked for' on a job to see it here."}));
+}
+
+// ---------- reminders
+function viewReminders() {
+  const months = Number(S.shop.remindMonths) || 6, cutoff = new Date(); cutoff.setMonth(cutoff.getMonth() - months); cutoff.setDate(cutoff.getDate() + 14);
+  const latest = {};
+  S.jobs.filter(j => j.status === "Picked up" && j.doneAt).forEach(j => { if (!latest[j.vehicleId] || j.doneAt > latest[j.vehicleId].doneAt) latest[j.vehicleId] = j; });
+  const due = Object.values(latest).filter(j => new Date(j.doneAt) <= cutoff).filter(j => { const v = byId(S.vehicles, j.vehicleId); return v && (!v.lastReminded || v.lastReminded < j.doneAt); });
+  view(el("h1", {text: "Service reminders"}), el("p", {class: "mute", text: "Vehicles last picked up " + months + " or more months ago (change in Settings)."}),
+    due.length ? due.map(j => {
+      const c = custOf(j), v = vehOf(j), first = c.name.split(" ")[0];
+      const body = `Hi ${first}, it's been about ${months} months since we serviced your ${v.desc}. Want to book a check-up? - ${S.shop.name}`;
+      return el("div", {class: "card"}, el("b", {text: c.name + " - " + v.desc}), el("div", {class: "mute", text: "Last visit " + fmtD(j.doneAt)}), el("p", {text: body}),
+        el("div", {class: "actions"}, el("a", {class: "btn small primary", href: smsLink(c.phone, body), text: "Open in Messages"}),
+          el("button", {class: "small", text: "Mark contacted", onclick: () => { v.lastReminded = now(); save(); viewReminders(); }})));
+    }) : el("div", {class: "note", text: "Nobody is due yet. Reminders appear here once jobs are marked Picked up and enough time passes."}));
+}
+
+// ---------- settings
+function viewSettings() {
+  const sh = S.shop, key = store("repairKey");
+  const keyState = el("span", {class: "mute", text: key ? "Key saved on this device" : "No key saved"});
+  const importer = el("input", {type: "file", accept: "application/json", onchange: async e => {
+    try { const d = JSON.parse(await e.target.files[0].text()); if (!d.shop || !Array.isArray(d.jobs)) throw 0; if (!confirm("Replace everything on this device with the backup?")) return; S = d; save(); toast("Backup restored."); route(); }
+    catch { toast("That doesn't look like a Shop Manager backup file."); } }});
+  view(el("h1", {text: "Settings"}),
+    el("div", {class: "card"}, el("h2", {text: "Your shop"}),
+      el("div", {class: "row"}, field("Shop name", txt(sh.name, x => { sh.name = x || "My Shop"; save(); renderNav(); })), field("Shop phone", txt(sh.phone, x => { sh.phone = x; save(); }, {type: "tel"}))),
+      el("div", {class: "row"}, field("Labor rate ($/hr)", txt(sh.labor, x => { sh.labor = parseFloat(x) || 0; save(); }, {inputmode: "decimal"})), field("Sales tax %", txt(sh.tax, x => { sh.tax = parseFloat(x) || 0; save(); }, {inputmode: "decimal"})),
+        field("Reminder after (months)", txt(sh.remindMonths, x => { sh.remindMonths = parseInt(x) || 6; save(); }, {inputmode: "numeric"}))),
+      el("label", {}, el("input", {type: "checkbox", checked: sh.taxLabor, onchange: e => { sh.taxLabor = e.target.checked; save(); }}), " Charge tax on labor too (parts are always taxed). Check your state's rules."),
+      field("Estimate terms (printed on estimates)", area(sh.terms, x => { sh.terms = x; save(); }))),
+    el("div", {class: "card"}, el("h2", {text: "AI diagnosis (Premium)"}), el("p", {class: "mute", text: "Paste your own Google AI Studio key. It stays in this browser only."}),
+      el("div", {class: "actions"}, el("button", {class: "small", text: "Set Gemini key", onclick: () => { const k = (prompt("Paste your Google AI Studio key") || "").replace(/\s+/g, ""); if (k) { store("repairKey", k); viewSettings(); } }}),
+        key ? el("button", {class: "small", text: "Remove key", onclick: () => { store("repairKey", null); viewSettings(); }}) : "", keyState)),
+    el("div", {class: "card"}, el("h2", {text: "Backup"}), el("p", {class: "mute", text: "Your data lives only in this browser. Download a backup often, and before clearing browser data."}),
+      el("div", {class: "actions"}, el("button", {class: "small primary", text: "Download backup", onclick: () => {
+        const a = el("a", {href: URL.createObjectURL(new Blob([JSON.stringify(S)], {type: "application/json"})), download: "shop-backup-" + new Date().toISOString().slice(0, 10) + ".json"}); document.body.append(a); a.click(); a.remove(); }})),
+      field("Restore from a backup file", importer),
+      el("div", {class: "actions"}, el("button", {class: "small danger", text: "Erase all data on this device", onclick: () => { if (confirm("Erase ALL customers, vehicles and jobs on this device?") && confirm("Really erase everything? This cannot be undone.")) { try { localStorage.removeItem("shopData"); } catch {} location.hash = "#/"; location.reload(); } }}))));
+}
+
+route();
+</script>
+</body>
+</html>
