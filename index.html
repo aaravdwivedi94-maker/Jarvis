@@ -351,7 +351,7 @@ try { $("needname").checked = localStorage.getItem("jarvisNeedName") === "1"; } 
 $("needname").onchange = () => { try { localStorage.setItem("jarvisNeedName", $("needname").checked ? "1" : "0"); } catch {} };
 
 // ---------- Business: shops I sell to, their problem reports, my money. Needs my own login. Garages' customer data is never here.
-const SB = {url: "__SUPABASE_URL__", key: "__SUPABASE_KEY__"};
+const SB = {url: "https://cpygkrbhnztapzajuqhl.supabase.co", key: "sb_publishable_TbLR93WlwcyM-92k5MtUiw_LyhTq2hC"};
 const sbReady = () => !SB.url.startsWith("__") && !SB.key.startsWith("__");
 let sbToken = null, biz = {reports: [], shops: [], payments: [], loaded: false, error: "", newCode: null};
 const bget = k => { try { return localStorage.getItem(k); } catch { return null; } };
