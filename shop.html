@@ -6,8 +6,8 @@
 <title>Shop Manager</title>
 <meta name="theme-color" content="#5b5bf0">
 <style>
-:root{color-scheme:light dark;--bg:#f5f6fb;--card:#fff;--ink:#0f1630;--mute:#66728a;--line:#e5e8f1;--accent:#5b5bf0;--accent2:#8b5cf6;--accent-ink:#fff;--soft:#eceeff;--warn-bg:#fff0ee;--warn-ink:#b42318;--note-bg:#eef0ff;--ok:#12805c;--ok-bg:#e3f6ee;--shadow:0 1px 2px rgba(15,22,48,.05),0 12px 28px -16px rgba(15,22,48,.18);--r:16px}
-@media (prefers-color-scheme:dark){:root{--bg:#0a0e1a;--card:#121829;--ink:#e8edf8;--mute:#8d99b3;--line:#202a42;--accent:#8588ff;--accent2:#b18cff;--accent-ink:#0a0e1a;--soft:#1a2142;--warn-bg:#3a1c1a;--warn-ink:#ffb4ab;--note-bg:#1a2142;--ok:#5fd9a4;--ok-bg:#12332a;--shadow:0 1px 2px rgba(0,0,0,.3),0 12px 28px -16px rgba(0,0,0,.6)}}
+:root{color-scheme:light dark;--bg:#f5f6fb;--card:#fff;--ink:#0f1630;--mute:#66728a;--line:#e5e8f1;--accent:#5b5bf0;--accent2:#8b5cf6;--accent-ink:#fff;--soft:color-mix(in srgb,var(--accent) 12%,var(--card));--warn-bg:#fff0ee;--warn-ink:#b42318;--note-bg:color-mix(in srgb,var(--accent) 10%,var(--card));--ok:#12805c;--ok-bg:#e3f6ee;--shadow:0 1px 2px rgba(15,22,48,.05),0 12px 28px -16px rgba(15,22,48,.18);--r:16px}
+@media (prefers-color-scheme:dark){:root{--bg:#0a0e1a;--card:#121829;--ink:#e8edf8;--mute:#8d99b3;--line:#202a42;--accent:#8588ff;--accent2:#b18cff;--accent-ink:#0a0e1a;--soft:color-mix(in srgb,var(--accent) 18%,var(--card));--warn-bg:#3a1c1a;--warn-ink:#ffb4ab;--note-bg:color-mix(in srgb,var(--accent) 14%,var(--card));--ok:#5fd9a4;--ok-bg:#12332a;--shadow:0 1px 2px rgba(0,0,0,.3),0 12px 28px -16px rgba(0,0,0,.6)}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.005em;background-image:radial-gradient(900px 420px at 85% -10%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%)}
@@ -22,7 +22,17 @@ nav .tabs a.add{background:linear-gradient(135deg,var(--accent),var(--accent2));
 nav .tabs a.add .ic{width:26px;height:26px}
 nav .brandrow{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.05rem}
 nav .logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 6px 16px -6px var(--accent)}
+nav .logo.has{background:#fff;border:1px solid var(--line);padding:3px;box-shadow:none}
+nav .logo img{max-width:100%;max-height:100%;object-fit:contain}
 nav .sp{flex:1}
+.doclogo{display:block;max-height:72px;max-width:240px;margin-bottom:10px}
+.brandprev{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brandprev .lg{width:84px;height:84px;border-radius:18px;border:1px dashed var(--line);display:grid;place-items:center;background:#fff;overflow:hidden}
+.brandprev .lg img{max-width:100%;max-height:100%;object-fit:contain}
+.swatches{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.swatches button{width:40px;height:40px;padding:0;border-radius:50%;border:2px solid var(--card);box-shadow:0 0 0 1px var(--line)}
+.colorrow input[type=color]{height:46px;padding:3px;cursor:pointer}
+.bar{height:10px;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));margin:12px 0}
 nav .top a.ico{padding:8px;border-radius:12px;color:var(--mute);display:grid;place-items:center}
 nav .top a.ico.on{color:var(--accent);background:var(--soft)}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 120px}
@@ -685,8 +695,9 @@ const DB = {
   load() { try { const d = JSON.parse(localStorage.getItem("shopData")); if (d) return d; } catch {} return null; },
   save(d) { try { localStorage.setItem("shopData", JSON.stringify(d)); } catch { toast("Could not save. Browser storage may be full or blocked."); } }
 };
+const BRAND_DEFAULT = null; // a branded copy has the garage's setup written here
 let S = DB.load() || {v: 1, shop: {name: "My Shop", phone: "", labor: 120, tax: 0, taxLabor: false, remindMonths: 6,
-  terms: "Estimate only. Final price may change if additional work is needed. We will contact you for approval before doing any extra work."},
+  terms: "Estimate only. Final price may change if additional work is needed. We will contact you for approval before doing any extra work.", ...((BRAND_DEFAULT && BRAND_DEFAULT.shop) || {})},
   customers: [], vehicles: [], jobs: []};
 const save = () => DB.save(S);
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -784,6 +795,61 @@ function templates(job) {
 }
 
 // ---------- layout / routing
+// ---------- branding (white label): each garage gets its own name, logo and colors
+const BRAND_PRESETS = [["Indigo", "#5b5bf0", "#8b5cf6"], ["Racing red", "#d62828", "#f77f00"], ["Steel blue", "#1d4ed8", "#38bdf8"], ["Forest", "#15803d", "#84cc16"], ["Midnight gold", "#1e293b", "#f59e0b"], ["Orange", "#ea580c", "#facc15"], ["Teal", "#0f766e", "#2dd4bf"], ["Black and gold", "#111827", "#d4a017"]];
+const hexOk = c => (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)) ? c : null;
+const logoOk = u => (typeof u === "string" && u.length < 600000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(u)) ? u : null;
+const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)); return .2126 * r + .7152 * g + .0722 * b; };
+const mixHex = (a, b, t) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
+function applyBrand() {
+  const b = (S.shop && S.shop.brand) || {}, root = document.documentElement.style, dark = !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+  let c1 = hexOk(b.color1), c2 = hexOk(b.color2);
+  if (!c1) ["--accent", "--accent2", "--accent-ink"].forEach(k => root.removeProperty(k));
+  else {
+    c2 = c2 || c1;
+    if (dark) { if (lum(c1) < .25) c1 = mixHex(c1, "#ffffff", .5); if (lum(c2) < .25) c2 = mixHex(c2, "#ffffff", .5); }
+    root.setProperty("--accent", c1); root.setProperty("--accent2", c2); root.setProperty("--accent-ink", lum(c1) > .5 ? "#111111" : "#ffffff");
+  }
+  document.title = (S.shop && S.shop.name) || "Shop Manager";
+  const tc = document.querySelector("meta[name=theme-color]"); if (tc) tc.content = hexOk(b.color1) || "#5b5bf0";
+  const lg = logoOk(b.logo); let ic = document.querySelector("link[rel=icon]");
+  if (lg) { if (!ic) { ic = document.createElement("link"); ic.rel = "icon"; document.head.append(ic); } ic.href = lg; } else if (ic) ic.remove();
+}
+function logoFromFile(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const w = img.naturalWidth || 300, h = img.naturalHeight || 300;
+      for (const m of [320, 200, 120]) {
+        const k = Math.min(1, m / Math.max(w, h)), cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        const d = cv.toDataURL("image/png"); if (d.length < 350000) return res(d);
+      }
+      rej(new Error("too big"));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("bad image")); };
+    img.src = url;
+  });
+}
+function seedBrand() {
+  if (!BRAND_DEFAULT) return;
+  if (BRAND_DEFAULT.vendorCode && !vcode()) store("vendorCode", BRAND_DEFAULT.vendorCode);
+  if (S.shop.brand === undefined && BRAND_DEFAULT.shop) S.shop.brand = BRAND_DEFAULT.shop.brand || {};
+}
+async function exportBranded(includeCode) {
+  let src;
+  try { const r = await fetch(location.href.split("#")[0], {cache: "no-store"}); if (!r.ok) throw 0; src = await r.text(); }
+  catch { return toast("Open the software from its web address (not a saved file) to make a branded copy."); }
+  const sh = S.shop, conf = {shop: {name: sh.name, phone: sh.phone, labor: sh.labor, tax: sh.tax, taxLabor: sh.taxLabor, remindMonths: sh.remindMonths, terms: sh.terms, brand: sh.brand || {}}, vendorCode: includeCode ? vcode() : ""};
+  const token = "const BRAND_DEFAULT" + " = null;";
+  if (!src.includes(token)) return toast("This copy is already a branded copy. Open the original to make another.");
+  const out = src.replace(token, () => "const BRAND_DEFAULT = " + JSON.stringify(conf).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, "") + ";");
+  const slug = (sh.name || "shop").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30).replace(/-$/, "") || "shop";
+  const a = el("a", {href: URL.createObjectURL(new Blob([out], {type: "text/html"})), download: "shop-" + slug + ".html"}); document.body.append(a); a.click(); a.remove();
+  toast("Downloaded shop-" + slug + ".html. Give that file to the garage.");
+}
+
 const ICONS = {
   board: "M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z",
   users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M22 21v-2a4 4 0 0 0-3-3.9 M16 3.1a4 4 0 0 1 0 7.8",
@@ -810,7 +876,7 @@ function renderNav() {
     ["#/schedule", "Schedule", "calendar", h => h === "#/schedule"],
     ["#/reminders", "Reminders", "bell", h => h === "#/reminders"]];
   const more = [["#/help", "Help", "help", h => h === "#/help"], ["#/settings", "Settings", "settings", h => h === "#/settings"]];
-  const brand = () => el("div", {class: "brandrow"}, el("span", {class: "logo", text: (S.shop.name || "S").trim().charAt(0).toUpperCase() || "S"}), el("span", {text: S.shop.name}));
+  const brand = () => { const lg = logoOk(S.shop.brand && S.shop.brand.logo); return el("div", {class: "brandrow"}, lg ? el("span", {class: "logo has"}, el("img", {src: lg, alt: ""})) : el("span", {class: "logo", text: (S.shop.name || "S").trim().charAt(0).toUpperCase() || "S"}), el("span", {text: S.shop.name})); };
   const side = el("div", {class: "side"}, brand(),
     el("a", {href: "#/new", class: "btn primary"}, icon("plus"), "New job"),
     items.map(([href, label, ic, m]) => el("a", {href, class: "link" + (m(h) ? " on" : "")}, icon(ic), label)),
@@ -823,6 +889,7 @@ function renderNav() {
   $("nav").replaceChildren(side, top, tabs);
 }
 function route() {
+  applyBrand();
   renderNav();
   const [, page, id, extra] = (location.hash || "#/").split("/");
   if (!page) return viewBoard();
@@ -991,7 +1058,8 @@ function viewDoc(id, kind) {
   const c = custOf(job), v = vehOf(job), t = totals(job), isInv = kind === "invoice";
   view(el("div", {class: "noprint actions"}, el("a", {class: "btn", href: "#/job/" + id, text: "< Back"}), el("button", {class: "primary", text: "Print / save as PDF", onclick: () => window.print()})),
     el("div", {class: "doc"},
-      el("h1", {text: S.shop.name}), S.shop.phone ? el("div", {text: S.shop.phone}) : "",
+      logoOk(S.shop.brand && S.shop.brand.logo) ? el("img", {class: "doclogo", src: S.shop.brand.logo, alt: ""}) : "",
+      el("h1", {text: S.shop.name, style: "color:" + ((c1 => c1 && lum(c1) < .6 ? c1 : "#000")(hexOk(S.shop.brand && S.shop.brand.color1)))}), S.shop.phone ? el("div", {text: S.shop.phone}) : "",
       el("h2", {style: "margin-top:16px", text: (isInv ? "INVOICE" : "ESTIMATE") + " #" + job.id.slice(0, 6).toUpperCase()}), el("div", {text: "Date: " + fmtD(now())}),
       el("p", {}, el("b", {text: "Customer: "}), c.name, c.phone ? " - " + c.phone : "", el("br"), el("b", {text: "Vehicle: "}), v.desc, job.mileage ? " - " + job.mileage + " mi" : ""),
       el("p", {}, el("b", {text: "Concern: "}), job.concern),
@@ -1093,6 +1161,33 @@ function pingProvider() {
 }
 
 // ---------- settings
+function brandingCards() {
+  const sh = S.shop; sh.brand = sh.brand || {};
+  const apply = () => { save(); applyBrand(); renderNav(); };
+  const prev = el("div", {class: "lg"}), draw = () => { prev.replaceChildren(); const lg = logoOk(sh.brand.logo); prev.append(lg ? el("img", {src: lg, alt: "logo"}) : el("span", {class: "mute", text: "No logo"})); };
+  draw();
+  const pick = el("input", {type: "file", accept: "image/*", style: "display:none", onchange: async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { sh.brand.logo = await logoFromFile(f); apply(); draw(); toast("Logo saved."); } catch { toast("Couldn't use that image. Try a PNG or JPG."); } }});
+  const c1 = el("input", {type: "color", value: hexOk(sh.brand.color1) || "#5b5bf0", oninput: () => { sh.brand.color1 = c1.value; apply(); }});
+  const c2 = el("input", {type: "color", value: hexOk(sh.brand.color2) || "#8b5cf6", oninput: () => { sh.brand.color2 = c2.value; apply(); }});
+  const swatches = el("div", {class: "swatches"}, BRAND_PRESETS.map(([n, a, b]) => el("button", {type: "button", title: n, "aria-label": n, style: "background:linear-gradient(135deg," + a + "," + b + ")", onclick: () => { sh.brand.color1 = a; sh.brand.color2 = b; c1.value = a; c2.value = b; apply(); }})));
+  const out = [el("div", {class: "card"}, el("h2", {text: "Branding"}), el("p", {class: "mute", text: "Your logo and colors show across the whole software and on printed estimates and invoices."}),
+    el("div", {class: "brandprev"}, prev, el("div", {class: "actions", style: "margin:0"}, el("button", {class: "small primary", type: "button", text: "Upload logo", onclick: () => pick.click()}), pick,
+      el("button", {class: "small", type: "button", text: "Remove logo", onclick: () => { delete sh.brand.logo; apply(); draw(); }}))),
+    el("label", {text: "Quick color schemes"}), swatches,
+    el("div", {class: "row colorrow"}, field("Main color", c1), field("Second color", c2)),
+    el("div", {class: "bar"}),
+    el("div", {class: "actions"}, el("button", {class: "small", type: "button", text: "Reset colors", onclick: () => { delete sh.brand.color1; delete sh.brand.color2; apply(); viewSettings(); }})))];
+  if (!BRAND_DEFAULT) {
+    const inc = el("input", {type: "checkbox", checked: !!vcode()});
+    out.push(el("div", {class: "card"}, el("h2", {text: "Make a branded copy for a garage"}),
+      el("p", {class: "mute", text: "Set the garage's name, phone, labor rate, tax, logo and colors above. Then download a ready-to-go copy with all of it built in. Give that file to the garage."}),
+      vcode() ? el("label", {style: "display:flex;gap:8px;align-items:center;font-weight:500"}, inc, "Include the shop code saved under Support (" + vcode() + ")") : el("p", {class: "mute", text: "Tip: save this garage's shop code under Support first and it can be included, so they never have to type it."}),
+      el("div", {class: "actions"}, el("button", {class: "primary", type: "button", text: "Download branded copy", onclick: () => exportBranded(vcode() && inc.checked)}))));
+  }
+  return out;
+}
 function viewSettings() {
   const sh = S.shop, key = store("repairKey");
   const keyState = el("span", {class: "mute", text: key ? "Key saved on this device" : "No key saved"});
@@ -1106,6 +1201,7 @@ function viewSettings() {
         field("Reminder after (months)", txt(sh.remindMonths, x => { sh.remindMonths = parseInt(x) || 6; save(); }, {inputmode: "numeric"}))),
       el("label", {}, el("input", {type: "checkbox", checked: sh.taxLabor, onchange: e => { sh.taxLabor = e.target.checked; save(); }}), " Charge tax on labor too (parts are always taxed). Check your state's rules."),
       field("Estimate terms (printed on estimates)", area(sh.terms, x => { sh.terms = x; save(); }))),
+    brandingCards(),
     el("div", {class: "card"}, el("h2", {text: "AI diagnosis (Premium)"}), el("p", {class: "mute", text: "Paste your own Google AI Studio key. It stays in this browser only."}),
       el("div", {class: "actions"}, el("button", {class: "small", text: "Set Gemini key", onclick: () => { const k = (prompt("Paste your Google AI Studio key") || "").replace(/\s+/g, ""); if (k) { store("repairKey", k); viewSettings(); } }}),
         key ? el("button", {class: "small", text: "Remove key", onclick: () => { store("repairKey", null); viewSettings(); }}) : "", keyState)),
@@ -1130,6 +1226,7 @@ function viewSettings() {
       el("div", {class: "actions"}, el("button", {class: "small danger", text: "Erase all data on this device", onclick: () => { if (confirm("Erase ALL customers, vehicles and jobs on this device?") && confirm("Really erase everything? This cannot be undone.")) { try { localStorage.removeItem("shopData"); } catch {} location.hash = "#/"; location.reload(); } }}))));
 }
 
+seedBrand();
 route();
 pingProvider();
 </script>
