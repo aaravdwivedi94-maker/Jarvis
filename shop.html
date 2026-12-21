@@ -4,57 +4,113 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shop Manager</title>
+<meta name="theme-color" content="#5b5bf0">
 <style>
-:root{--bg:#f4f6f9;--card:#fff;--ink:#162033;--mute:#5b6b82;--line:#d8dfe9;--accent:#1b6ef3;--accent-ink:#fff;--warn-bg:#fff1ef;--warn-ink:#a1261b;--note-bg:#eef4ff;--ok:#1a7f4b}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1522;--card:#16202f;--ink:#e8eef8;--mute:#9fb0c8;--line:#2a3a52;--accent:#5aa2ff;--accent-ink:#06121f;--warn-bg:#3a1c1a;--warn-ink:#ffb4ab;--note-bg:#1b2b45;--ok:#5fd394}}
+:root{color-scheme:light dark;--bg:#f5f6fb;--card:#fff;--ink:#0f1630;--mute:#66728a;--line:#e5e8f1;--accent:#5b5bf0;--accent2:#8b5cf6;--accent-ink:#fff;--soft:#eceeff;--warn-bg:#fff0ee;--warn-ink:#b42318;--note-bg:#eef0ff;--ok:#12805c;--ok-bg:#e3f6ee;--shadow:0 1px 2px rgba(15,22,48,.05),0 12px 28px -16px rgba(15,22,48,.18);--r:16px}
+@media (prefers-color-scheme:dark){:root{--bg:#0a0e1a;--card:#121829;--ink:#e8edf8;--mute:#8d99b3;--line:#202a42;--accent:#8588ff;--accent2:#b18cff;--accent-ink:#0a0e1a;--soft:#1a2142;--warn-bg:#3a1c1a;--warn-ink:#ffb4ab;--note-bg:#1a2142;--ok:#5fd9a4;--ok-bg:#12332a;--shadow:0 1px 2px rgba(0,0,0,.3),0 12px 28px -16px rgba(0,0,0,.6)}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-nav{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);display:flex;gap:4px;align-items:center;padding:8px 12px;overflow-x:auto;white-space:nowrap}
-nav a{padding:8px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:600}
-nav a.on{background:var(--note-bg);color:var(--accent)}
-nav .brand{font-weight:800;margin-right:8px}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.005em;background-image:radial-gradient(900px 420px at 85% -10%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%)}
+svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* navigation: side menu on computers, top bar + bottom tabs on phones */
+nav .side{display:none}
+nav .top{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:6px;padding:10px 14px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+nav .tabs{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;display:flex;justify-content:space-around;align-items:center;padding:6px;border-radius:22px;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:var(--shadow)}
+nav .tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:56px;padding:7px 8px;border-radius:14px;color:var(--mute);text-decoration:none;font-size:.7rem;font-weight:600}
+nav .tabs a.on{color:var(--accent);background:var(--soft)}
+nav .tabs a.add{background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--accent-ink);width:52px;height:52px;min-width:0;border-radius:18px;justify-content:center;margin-top:-22px;box-shadow:0 10px 22px -8px var(--accent)}
+nav .tabs a.add .ic{width:26px;height:26px}
+nav .brandrow{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.05rem}
+nav .logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 6px 16px -6px var(--accent)}
 nav .sp{flex:1}
-main{max-width:1100px;margin:0 auto;padding:16px 16px 64px}
-h1{font-size:1.4rem;margin:4px 0 12px}
-h2{font-size:1.05rem;margin:0 0 8px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
-label{display:block;font-weight:600;margin:10px 0 4px}
-input,textarea,select{width:100%;font:inherit;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+nav .top a.ico{padding:8px;border-radius:12px;color:var(--mute);display:grid;place-items:center}
+nav .top a.ico.on{color:var(--accent);background:var(--soft)}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 120px}
+main a:not(.btn):not(.job):not(.item){color:var(--accent);text-decoration:none;font-weight:600}
+main a:not(.btn):not(.job):not(.item):hover{text-decoration:underline}
+.doc a{color:inherit}
+h1{font-size:1.75rem;line-height:1.15;margin:2px 0 16px;letter-spacing:-.025em;font-weight:800}
+h2{font-size:1.02rem;margin:0 0 10px;font-weight:700;letter-spacing:-.01em}
+.eyebrow{margin:0;color:var(--mute);font-size:.85rem;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
+label{display:block;font-weight:600;font-size:.88rem;color:var(--mute);margin:12px 0 5px}
+input,textarea,select{width:100%;font:inherit;padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);transition:border-color .15s,box-shadow .15s}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent)}
 input[type=checkbox]{width:auto}
-textarea{min-height:80px;resize:vertical}
-button,.btn{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
-button.primary,.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+textarea{min-height:84px;resize:vertical}
+button,.btn{font:inherit;font-weight:600;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block;transition:transform .08s,box-shadow .15s,background .15s}
+button:hover,.btn:hover{box-shadow:var(--shadow)}
+button:active,.btn:active{transform:scale(.97)}
+button.primary,.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--accent-ink);border-color:transparent;font-weight:700}
 button.danger{color:var(--warn-ink)}
-button.small,.btn.small{padding:5px 10px;font-size:.9rem}
-.row{display:flex;gap:10px;flex-wrap:wrap}
+button.small,.btn.small{padding:6px 12px;font-size:.9rem;border-radius:10px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
 .row>*{flex:1 1 180px}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .mute{color:var(--mute)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
-.stat b{display:block;font-size:1.5rem}
-.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;align-items:start}
-.col{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
-.col h2{display:flex;justify-content:space-between}
-.job{display:block;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;color:var(--ink);text-decoration:none}
+/* dashboard */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+.stat{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.stat .ico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;margin-bottom:8px;background:var(--soft);color:var(--accent)}
+.stat[data-tone=warn] .ico{background:#fff4dc;color:#b7791f}
+.stat[data-tone=ok] .ico{background:var(--ok-bg);color:var(--ok)}
+.stat[data-tone=money] .ico{background:var(--warn-bg);color:var(--warn-ink)}
+@media (prefers-color-scheme:dark){.stat[data-tone=warn] .ico{background:#3a2e12;color:#f5c26b}}
+.stat b{font-size:1.65rem;line-height:1.1;letter-spacing:-.03em}
+.stat .mute{font-size:.85rem}
+.stats .stat:last-child:nth-child(odd){grid-column:1/-1}
+@media (min-width:900px){.stats .stat:last-child:nth-child(odd){grid-column:auto}}
+/* kanban board */
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(268px,1fr);gap:14px;align-items:start;overflow-x:auto;padding:2px 2px 14px;margin:0 -16px;padding-left:16px;padding-right:16px;scroll-snap-type:x proximity;scroll-padding-left:16px}
+.col{background:color-mix(in srgb,var(--card) 60%,transparent);border:1px solid var(--line);border-radius:var(--r);padding:12px;scroll-snap-align:start;min-height:120px}
+.col h2{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.col h2 i{width:9px;height:9px;border-radius:50%;background:var(--sc,var(--mute));box-shadow:0 0 0 4px color-mix(in srgb,var(--sc,var(--mute)) 22%,transparent)}
+.col h2 .pill{margin-left:auto}
+.col .empty{border:1.5px dashed var(--line);border-radius:12px;padding:18px 10px;text-align:center;color:var(--mute);font-size:.85rem}
+[data-status="Waiting"]{--sc:#7c8aa5}[data-status="Diagnosing"]{--sc:#8b5cf6}[data-status="Awaiting approval"]{--sc:#f59e0b}[data-status="In repair"]{--sc:#3b82f6}[data-status="Ready for pickup"]{--sc:#10b981}[data-status="Picked up"]{--sc:#94a3b8}
+.job{display:block;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--sc,var(--line));border-radius:14px;padding:12px 13px;margin-bottom:10px;color:var(--ink);text-decoration:none;box-shadow:var(--shadow);transition:transform .12s}
+.job:hover{transform:translateY(-2px)}
+.job .jt{display:block;font-size:1rem;letter-spacing:-.01em}
+.job .who{display:flex;align-items:center;gap:8px;margin:6px 0;color:var(--mute);font-size:.85rem}
+.job .av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.65rem;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.job .concern{margin:0 0 8px;font-size:.88rem;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:.75rem;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--accent)}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}
 .job small{color:var(--mute);display:block}
-.pill{display:inline-block;font-size:.78rem;padding:2px 8px;border-radius:999px;background:var(--note-bg);color:var(--accent);font-weight:700}
+.pill{display:inline-block;font-size:.78rem;padding:2px 9px;border-radius:999px;background:var(--soft);color:var(--accent);font-weight:700}
 table{width:100%;border-collapse:collapse}
-th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
-td input,td select{padding:6px 8px}
+th,td{text-align:left;padding:8px 5px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mute);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em}
+td input,td select{padding:7px 9px}
 .num{text-align:right}
 table.lines{min-width:620px}
 table.lines td:nth-child(2){min-width:200px}
 .totals{margin-left:auto;max-width:300px}
 .totals div{display:flex;justify-content:space-between;padding:3px 0}
-.totals .grand{font-weight:800;font-size:1.15rem;border-top:2px solid var(--ink);margin-top:4px;padding-top:6px}
-.safety{background:var(--warn-bg);color:var(--warn-ink);padding:10px 12px;border-radius:8px;margin:10px 0;font-weight:600}
-.note{background:var(--note-bg);padding:10px 12px;border-radius:8px;margin:10px 0}
+.totals .grand{font-weight:800;font-size:1.2rem;border-top:2px solid var(--ink);margin-top:4px;padding-top:6px}
+.safety{background:var(--warn-bg);color:var(--warn-ink);padding:12px 14px;border-radius:12px;margin:12px 0;font-weight:600}
+.note{background:var(--note-bg);padding:12px 14px;border-radius:12px;margin:12px 0}
 .ok{color:var(--ok);font-weight:700}
-.list a.item{display:flex;justify-content:space-between;gap:8px;padding:10px 4px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+.list a.item{display:flex;justify-content:space-between;gap:8px;padding:12px 6px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;border-radius:10px}
+.list a.item:hover{background:var(--soft)}
 .doc{background:#fff;color:#000;padding:28px;border-radius:12px;border:1px solid var(--line)}
 .doc table th,.doc table td{border-bottom:1px solid #ccc}
-@media print{nav,.noprint{display:none!important}body{background:#fff}main{padding:0;max-width:none}.doc{border:0;padding:0}}
+.doc th{color:#000;text-transform:none;letter-spacing:0;font-size:inherit}
+/* computers: left side menu */
+@media (min-width:900px){
+  nav .top,nav .tabs{display:none}
+  nav .side{display:flex;position:fixed;left:0;top:0;bottom:0;width:236px;flex-direction:column;gap:4px;padding:20px 14px;background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(14px);border-right:1px solid var(--line);z-index:6}
+  nav .side .brandrow{padding:4px 8px 18px}
+  nav .side a.link{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;color:var(--mute);text-decoration:none;font-weight:600}
+  nav .side a.link:hover{background:var(--soft);color:var(--ink)}
+  nav .side a.link.on{background:var(--soft);color:var(--accent)}
+  nav .side .btn.primary{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0 14px;padding:12px}
+  nav .side .sp{flex:1}
+  main{margin-left:236px;max-width:none;padding:28px 36px 64px}
+  .board{margin:0 -36px;padding-left:36px;padding-right:36px;scroll-padding-left:36px}
+}
+@media print{nav,.noprint{display:none!important}body{background:#fff}main{padding:0;margin:0;max-width:none}.doc{border:0;padding:0}}
 </style>
 </head>
 <body>
@@ -613,6 +669,15 @@ const KB = [
 const MODEL = "gemini-3.5-flash-lite";
 const STATUSES = ["Waiting","Diagnosing","Awaiting approval","In repair","Ready for pickup","Picked up"];
 const SYSTEM = "You are an experienced master automotive technician helping a shop write repair tickets. You give ranked possible causes and concrete bay tests. You never state something as fact that the technician's notes do not say, and you never invent prices.";
+// Filled in by the software's provider. Not secret: this key can only send problem reports.
+const VENDOR_URL = "https://cpygkrbhnztapzajuqhl.supabase.co", VENDOR_KEY = "sb_publishable_TbLR93WlwcyM-92k5MtUiw_LyhTq2hC", APP_VERSION = "shop-1.0";
+const vendorOn = () => !VENDOR_URL.startsWith("__") && !VENDOR_KEY.startsWith("__");
+const vcode = () => (store("vendorCode") || "").trim();
+async function vendorCall(path, body) {
+  const r = await fetch(VENDOR_URL.replace(/\/$/, "") + path, {method: "POST", headers: {apikey: VENDOR_KEY, "Content-Type": "application/json", Prefer: "return=minimal"}, body: JSON.stringify(body)});
+  if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "That shop code was not accepted." : "The support service said " + r.status + ".");
+  return r.json().catch(() => null);
+}
 const DISCLAIMER = "Suggestions only. Verify every finding with testing before quoting or repairing.";
 
 // ---------- storage (one place to swap for a cloud database later)
@@ -719,13 +784,43 @@ function templates(job) {
 }
 
 // ---------- layout / routing
+const ICONS = {
+  board: "M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z",
+  users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M22 21v-2a4 4 0 0 0-3-3.9 M16 3.1a4 4 0 0 1 0 7.8",
+  calendar: "M3 4h18v18H3z M16 2v4 M8 2v4 M3 10h18",
+  bell: "M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0",
+  help: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3 M12 17h.01",
+  settings: "M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6",
+  plus: "M12 5v14 M5 12h14",
+  wrench: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 6v6l4 2",
+  check: "M20 6 9 17l-5-5",
+  dollar: "M12 2v20 M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"
+};
+function icon(name) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ic"); s.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", ICONS[name]); s.append(p); return s;
+}
 function renderNav() {
   const h = location.hash || "#/";
-  const link = (href, label, match) => el("a", {href, class: match(h) ? "on" : "", text: label});
-  $("nav").replaceChildren(el("span", {class: "brand", text: S.shop.name}),
-    link("#/", "Board", h => h === "#/" || h === "" || h.startsWith("#/job")), link("#/customers", "Customers", h => h.startsWith("#/customer")),
-    link("#/schedule", "Schedule", h => h === "#/schedule"), link("#/reminders", "Reminders", h => h === "#/reminders"), link("#/settings", "Settings", h => h === "#/settings"),
-    el("span", {class: "sp"}), el("a", {href: "#/new", class: "btn primary small", text: "+ New job"}));
+  const items = [
+    ["#/", "Board", "board", h => h === "#/" || h === "" || h.startsWith("#/job")],
+    ["#/customers", "Customers", "users", h => h.startsWith("#/customer")],
+    ["#/schedule", "Schedule", "calendar", h => h === "#/schedule"],
+    ["#/reminders", "Reminders", "bell", h => h === "#/reminders"]];
+  const more = [["#/help", "Help", "help", h => h === "#/help"], ["#/settings", "Settings", "settings", h => h === "#/settings"]];
+  const brand = () => el("div", {class: "brandrow"}, el("span", {class: "logo", text: (S.shop.name || "S").trim().charAt(0).toUpperCase() || "S"}), el("span", {text: S.shop.name}));
+  const side = el("div", {class: "side"}, brand(),
+    el("a", {href: "#/new", class: "btn primary"}, icon("plus"), "New job"),
+    items.map(([href, label, ic, m]) => el("a", {href, class: "link" + (m(h) ? " on" : "")}, icon(ic), label)),
+    el("span", {class: "sp"}),
+    more.map(([href, label, ic, m]) => el("a", {href, class: "link" + (m(h) ? " on" : "")}, icon(ic), label)));
+  const top = el("div", {class: "top"}, brand(), el("span", {class: "sp"}),
+    more.map(([href, label, ic, m]) => el("a", {href, class: "ico" + (m(h) ? " on" : ""), "aria-label": label}, icon(ic))));
+  const tab = ([href, label, ic, m]) => el("a", {href, class: m(h) ? "on" : ""}, icon(ic), label);
+  const tabs = el("div", {class: "tabs"}, tab(items[0]), tab(items[1]), el("a", {href: "#/new", class: "add", "aria-label": "New job"}, icon("plus")), tab(items[2]), tab(items[3]));
+  $("nav").replaceChildren(side, top, tabs);
 }
 function route() {
   renderNav();
@@ -739,30 +834,36 @@ function route() {
   if (page === "reminders") return viewReminders();
   if (page === "settings") return viewSettings();
   if (page === "doc") return viewDoc(id, extra);
+  if (page === "help") return viewHelp();
   viewBoard();
 }
 window.addEventListener("hashchange", route);
 
 // ---------- board
+const initials = n => (n || "?").trim().split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase();
 function jobCard(j) {
   const c = custOf(j), v = vehOf(j), t = totals(j);
-  return el("a", {class: "job", href: "#/job/" + j.id}, el("b", {text: v.desc}), el("small", {text: c.name}), el("small", {text: j.concern.slice(0, 60)}),
-    t.total ? el("small", {text: money(t.total) + (j.paid ? " - paid" : "")}) : "", j.bay ? el("small", {text: "Bay: " + j.bay}) : "");
+  return el("a", {class: "job", href: "#/job/" + j.id, "data-status": j.status},
+    el("b", {class: "jt", text: v.desc}),
+    el("div", {class: "who"}, el("span", {class: "av", text: initials(c.name)}), el("span", {text: c.name})),
+    j.concern ? el("p", {class: "concern", text: j.concern}) : "",
+    el("div", {class: "chips"}, t.total ? el("span", {class: "chip", text: money(t.total)}) : "", t.total && j.paid ? el("span", {class: "chip ok", text: "Paid"}) : "", j.bay ? el("span", {class: "chip", text: "Bay " + j.bay}) : ""));
 }
 function viewBoard() {
   const open = S.jobs.filter(j => j.status !== "Picked up");
   const unpaid = S.jobs.filter(j => !j.paid && (j.status === "Ready for pickup" || j.status === "Picked up")).reduce((s, j) => s + totals(j).total, 0);
-  const today = new Date().toISOString().slice(0, 10);
-  const stat = (n, l) => el("div", {class: "stat"}, el("b", {text: String(n)}), el("span", {class: "mute", text: l}));
-  view(el("h1", {text: "Job board"}),
-    el("div", {class: "stats"}, stat(open.length, "Open jobs"), stat(S.jobs.filter(j => j.status === "Awaiting approval").length, "Awaiting approval"),
-      stat(S.jobs.filter(j => j.status === "Ready for pickup").length, "Ready for pickup"), stat(S.jobs.filter(j => (j.scheduled || "").slice(0, 10) === today && j.status === "Waiting").length, "Booked for today"), stat(money(unpaid), "Unpaid")),
+  const today = new Date().toISOString().slice(0, 10), hr = new Date().getHours();
+  const greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
+  const stat = (n, l, ic, tone) => el("div", {class: "stat", "data-tone": tone}, el("span", {class: "ico"}, icon(ic)), el("b", {text: String(n)}), el("span", {class: "mute", text: l}));
+  view(el("p", {class: "eyebrow", text: greet + " - " + new Date().toLocaleDateString([], {weekday: "long", month: "long", day: "numeric"})}), el("h1", {text: "Job board"}),
+    el("div", {class: "stats"}, stat(open.length, "Open jobs", "wrench", "info"), stat(S.jobs.filter(j => j.status === "Awaiting approval").length, "Awaiting approval", "clock", "warn"),
+      stat(S.jobs.filter(j => j.status === "Ready for pickup").length, "Ready for pickup", "check", "ok"), stat(S.jobs.filter(j => (j.scheduled || "").slice(0, 10) === today && j.status === "Waiting").length, "Booked for today", "calendar", "info"), stat(money(unpaid), "Unpaid", "dollar", "money")),
     S.jobs.length ? "" : el("div", {class: "note", text: "No jobs yet. Tap + New job to add your first car."}),
     el("div", {class: "board"}, STATUSES.filter(s => s !== "Picked up").map(s => {
       const js = S.jobs.filter(j => j.status === s);
-      return el("div", {class: "col"}, el("h2", {}, s, el("span", {class: "pill", text: String(js.length)})), js.map(jobCard));
+      return el("div", {class: "col", "data-status": s}, el("h2", {}, el("i"), s, el("span", {class: "pill", text: String(js.length)})), js.length ? js.map(jobCard) : el("div", {class: "empty", text: "Nothing here"}));
     })),
-    el("div", {class: "card", style: "margin-top:14px"}, el("h2", {text: "Recently picked up"}),
+    el("div", {class: "card", style: "margin-top:18px"}, el("h2", {text: "Recently picked up"}),
       S.jobs.filter(j => j.status === "Picked up").sort((a, b) => (b.doneAt || "").localeCompare(a.doneAt || "")).slice(0, 8).map(jobCard)));
 }
 
@@ -958,6 +1059,39 @@ function viewReminders() {
     }) : el("div", {class: "note", text: "Nobody is due yet. Reminders appear here once jobs are marked Picked up and enough time passes."}));
 }
 
+// ---------- help / report a problem (goes to the software provider; no customer or job data is ever sent)
+function viewHelp() {
+  const f = {category: "Bug", message: "", reply: ""};
+  const status = el("div", {class: "note", hidden: true});
+  const show = (msg, bad) => { status.hidden = false; status.textContent = msg; status.style.color = bad ? "var(--warn-ink)" : ""; };
+  const form = el("form", {class: "card"},
+    el("h2", {text: "Report a problem or ask for something"}),
+    el("p", {class: "mute", text: "This goes straight to the people who make this software. It sends only what you type here and your shop code. Never include customer names, phone numbers or vehicle details."}),
+    field("What is it about?", select(["Bug", "Wrong diagnosis", "Feature request", "Billing", "Other"], "Bug", x => f.category = x)),
+    field("What happened? What did you expect?", area("", x => f.message = x.trim())),
+    field("How should we reach you? (phone or email)", txt("", x => f.reply = x, {maxlength: "200"})),
+    el("div", {class: "actions"}, el("button", {class: "primary", text: "Send"})), status);
+  form.onsubmit = async e => {
+    e.preventDefault();
+    for (const i of form.querySelectorAll("input,textarea,select")) i.dispatchEvent(new Event("change"));
+    if (!vendorOn()) return show("Support isn't connected in this copy of the software yet.", true);
+    if (!vcode()) return show("Enter your shop code first. Go to Settings, then Support. Your provider gave you the code.", true);
+    if (f.message.length < 3) return show("Please write a few words about the problem.", true);
+    const btn = form.querySelector("button.primary"); btn.disabled = true;
+    try { await vendorCall("/rest/v1/reports", {shop_code: vcode(), category: f.category, message: f.message.slice(0, 2000), reply_to: f.reply.slice(0, 200), app_version: APP_VERSION});
+      show("Sent. Thank you. We'll get back to you."); form.querySelector("textarea").value = ""; f.message = ""; }
+    catch (err) { show("Could not send: " + err.message + " Your text is still here. Try again in a minute.", true); }
+    btn.disabled = false;
+  };
+  view(el("h1", {text: "Help"}), form);
+}
+function pingProvider() {
+  if (!vendorOn() || !vcode()) return;
+  const last = Number(store("lastPing")) || 0;
+  if (Date.now() - last < 12 * 3600e3) return;
+  vendorCall("/rest/v1/rpc/ping", {c: vcode()}).then(() => store("lastPing", String(Date.now()))).catch(() => {});
+}
+
 // ---------- settings
 function viewSettings() {
   const sh = S.shop, key = store("repairKey");
@@ -975,6 +1109,20 @@ function viewSettings() {
     el("div", {class: "card"}, el("h2", {text: "AI diagnosis (Premium)"}), el("p", {class: "mute", text: "Paste your own Google AI Studio key. It stays in this browser only."}),
       el("div", {class: "actions"}, el("button", {class: "small", text: "Set Gemini key", onclick: () => { const k = (prompt("Paste your Google AI Studio key") || "").replace(/\s+/g, ""); if (k) { store("repairKey", k); viewSettings(); } }}),
         key ? el("button", {class: "small", text: "Remove key", onclick: () => { store("repairKey", null); viewSettings(); }}) : "", keyState)),
+    el("div", {class: "card"}, el("h2", {text: "Support"}), el("p", {class: "mute", text: "Your provider gives you a shop code. Enter it so you can report problems from the Help page."}),
+      (() => { const st = el("div", {class: "mute", text: vcode() ? "Code saved." : "No code saved."});
+        const inp = txt(vcode(), () => {}, {placeholder: "shop-xxxxxxxxxxxxxxxx", autocomplete: "off"});
+        const save = el("button", {class: "small primary", type: "button", text: "Save code", onclick: async () => {
+          const c = inp.value.trim().toLowerCase();
+          if (!c) { store("vendorCode", null); st.textContent = "Code removed."; return; }
+          if (!vendorOn()) { store("vendorCode", c); st.textContent = "Saved. (Support isn't connected in this copy yet.)"; return; }
+          st.textContent = "Checking...";
+          try { const r = await fetch(VENDOR_URL.replace(/\/$/, "") + "/rest/v1/rpc/shop_info", {method: "POST", headers: {apikey: VENDOR_KEY, "Content-Type": "application/json"}, body: JSON.stringify({c})});
+            const d = r.ok ? await r.json() : null;
+            if (d && d.name) { store("vendorCode", c); st.textContent = "Connected: " + d.name + " (" + d.plan + " plan)."; store("lastPing", null); pingProvider(); }
+            else st.textContent = "That code wasn't recognised. Check it and try again."; }
+          catch { st.textContent = "Couldn't reach the support service. Check your internet and try again."; } }});
+        return el("div", {}, inp, el("div", {class: "actions"}, save), st); })()),
     el("div", {class: "card"}, el("h2", {text: "Backup"}), el("p", {class: "mute", text: "Your data lives only in this browser. Download a backup often, and before clearing browser data."}),
       el("div", {class: "actions"}, el("button", {class: "small primary", text: "Download backup", onclick: () => {
         const a = el("a", {href: URL.createObjectURL(new Blob([JSON.stringify(S)], {type: "application/json"})), download: "shop-backup-" + new Date().toISOString().slice(0, 10) + ".json"}); document.body.append(a); a.click(); a.remove(); }})),
@@ -983,6 +1131,7 @@ function viewSettings() {
 }
 
 route();
+pingProvider();
 </script>
 </body>
 </html>
