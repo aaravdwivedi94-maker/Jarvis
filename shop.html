@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Shop Manager</title>
 <meta name="theme-color" content="#5b5bf0">
 <style>
@@ -120,7 +123,14 @@ table.lines td:nth-child(2){min-width:200px}
   main{margin-left:236px;max-width:none;padding:28px 36px 64px}
   .board{margin:0 -36px;padding-left:36px;padding-right:36px;scroll-padding-left:36px}
 }
-@media print{nav,.noprint{display:none!important}body{background:#fff}main{padding:0;margin:0;max-width:none}.doc{border:0;padding:0}}
+nav .top{padding-top:calc(10px + env(safe-area-inset-top))}
+#lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto}
+.lockcard{max-width:460px;width:100%;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:28px 22px;box-shadow:var(--shadow)}
+.lockcard .doclogo{margin:0 auto 12px}
+.lockcard .actions{justify-content:center}
+body.locked nav,body.locked main{display:none!important}
+.hint{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+@media print{#lock{display:none!important}nav,.noprint{display:none!important}body{background:#fff}main{padding:0;margin:0;max-width:none}.doc{border:0;padding:0}}
 </style>
 </head>
 <body>
@@ -814,6 +824,7 @@ function applyBrand() {
   const tc = document.querySelector("meta[name=theme-color]"); if (tc) tc.content = hexOk(b.color1) || "#5b5bf0";
   const lg = logoOk(b.logo); let ic = document.querySelector("link[rel=icon]");
   if (lg) { if (!ic) { ic = document.createElement("link"); ic.rel = "icon"; document.head.append(ic); } ic.href = lg; } else if (ic) ic.remove();
+  setupApp().catch(() => {});
 }
 function logoFromFile(file) {
   return new Promise((res, rej) => {
@@ -922,7 +933,7 @@ function viewBoard() {
   const today = new Date().toISOString().slice(0, 10), hr = new Date().getHours();
   const greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
   const stat = (n, l, ic, tone) => el("div", {class: "stat", "data-tone": tone}, el("span", {class: "ico"}, icon(ic)), el("b", {text: String(n)}), el("span", {class: "mute", text: l}));
-  view(el("p", {class: "eyebrow", text: greet + " - " + new Date().toLocaleDateString([], {weekday: "long", month: "long", day: "numeric"})}), el("h1", {text: "Job board"}),
+  view(el("p", {class: "eyebrow", text: greet + " - " + new Date().toLocaleDateString([], {weekday: "long", month: "long", day: "numeric"})}), el("h1", {text: "Job board"}), installHint(),
     el("div", {class: "stats"}, stat(open.length, "Open jobs", "wrench", "info"), stat(S.jobs.filter(j => j.status === "Awaiting approval").length, "Awaiting approval", "clock", "warn"),
       stat(S.jobs.filter(j => j.status === "Ready for pickup").length, "Ready for pickup", "check", "ok"), stat(S.jobs.filter(j => (j.scheduled || "").slice(0, 10) === today && j.status === "Waiting").length, "Booked for today", "calendar", "info"), stat(money(unpaid), "Unpaid", "dollar", "money")),
     S.jobs.length ? "" : el("div", {class: "note", text: "No jobs yet. Tap + New job to add your first car."}),
@@ -1072,6 +1083,77 @@ function viewDoc(id, kind) {
   );
 }
 
+// ---------- home-screen app (no browser bar), account switch, offline
+let installPrompt = null, appSig = "", lockNote = "";
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; });
+const isStandalone = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function appIcon(size) {
+  return new Promise(res => {
+    const b = S.shop.brand || {}, c1 = hexOk(b.color1) || "#5b5bf0", c2 = hexOk(b.color2) || "#8b5cf6", lg = logoOk(b.logo);
+    const cv = document.createElement("canvas"); cv.width = cv.height = size; const g = cv.getContext("2d"), done = () => res(cv.toDataURL("image/png"));
+    const letter = () => { const gr = g.createLinearGradient(0, 0, size, size); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.fillRect(0, 0, size, size);
+      g.fillStyle = lum(c1) > .5 ? "#111111" : "#ffffff"; g.font = "800 " + Math.round(size * .56) + "px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(((S.shop.name || "S").trim().charAt(0) || "S").toUpperCase(), size / 2, size * .54); done(); };
+    if (!lg) return letter();
+    const img = new Image(); img.onload = () => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, size, size); const m = size * .72, k = Math.min(m / img.width, m / img.height), w = img.width * k, h = img.height * k; g.drawImage(img, (size - w) / 2, (size - h) / 2, w, h); done(); };
+    img.onerror = letter; img.src = lg;
+  });
+}
+async function setupApp() {
+  const b = S.shop.brand || {}, name = S.shop.name || "Shop Manager", sig = [name, b.color1, b.color2, b.logo ? b.logo.length : 0].join("|");
+  if (sig === appSig) return; appSig = sig;
+  const [i180, i192, i512] = await Promise.all([appIcon(180), appIcon(192), appIcon(512)]);
+  const head = document.head, get = (sel, tag, attrs) => { let e = head.querySelector(sel); if (!e) { e = Object.assign(document.createElement(tag), attrs); head.append(e); } return e; };
+  get('link[rel="apple-touch-icon"]', "link", {rel: "apple-touch-icon"}).href = i180;
+  get('meta[name="apple-mobile-web-app-title"]', "meta", {name: "apple-mobile-web-app-title"}).content = name.slice(0, 20);
+  const man = {name, short_name: name.slice(0, 12), start_url: location.origin + location.pathname, scope: location.origin + location.pathname.replace(/[^/]*$/, ""), display: "standalone", background_color: "#f5f6fb", theme_color: hexOk(b.color1) || "#5b5bf0",
+    icons: [{src: i192, sizes: "192x192", type: "image/png", purpose: "any"}, {src: i512, sizes: "512x512", type: "image/png", purpose: "any"}]};
+  const lk = get('link[rel="manifest"]', "link", {rel: "manifest"}), old = lk.href;
+  lk.href = URL.createObjectURL(new Blob([JSON.stringify(man)], {type: "application/manifest+json"})); if (old && old.startsWith("blob:")) URL.revokeObjectURL(old);
+}
+function installCard() {
+  if (isStandalone()) return el("div", {class: "card"}, el("h2", {text: "Home screen app"}), el("p", {class: "ok", text: "You're using the installed app."}));
+  const steps = isIOS() ? ["Open this page in Safari (not inside another app).", "Tap the Share button (the square with an arrow pointing up).", "Scroll down and tap Add to Home Screen.", "Tap Add. The app icon now sits on your home screen."]
+    : installPrompt ? [] : ["In Chrome or Edge, click the install icon at the right end of the address bar, or open the menu (three dots) and choose Install app or Add to Home screen."];
+  return el("div", {class: "card"}, el("h2", {text: "Put it on your home screen"}), el("p", {class: "mute", text: "No browser needed afterwards. It opens full screen like any other app and keeps working without internet."}),
+    installPrompt ? el("button", {class: "primary", type: "button", text: "Install app", onclick: async () => { installPrompt.prompt(); await installPrompt.userChoice.catch(() => {}); installPrompt = null; route(); }}) : "",
+    steps.length ? el("ol", {}, steps.map(t => el("li", {text: t}))) : "");
+}
+function installHint() {
+  if (isStandalone() || store("installHint") === "no" || !((window.matchMedia && matchMedia("(pointer:coarse)").matches) || installPrompt)) return "";
+  return el("div", {class: "note hint"}, el("span", {text: "Add this to your home screen so it opens like an app."}),
+    el("span", {class: "actions", style: "margin:0"}, el("a", {class: "btn small primary", href: "#/help", text: "Show me how"}), el("button", {class: "small", type: "button", text: "Not now", onclick: () => { store("installHint", "no"); route(); }})));
+}
+function downloadBackup() {
+  const a = el("a", {href: URL.createObjectURL(new Blob([JSON.stringify(S)], {type: "application/json"})), download: "shop-backup-" + new Date().toISOString().slice(0, 10) + ".json"});
+  document.body.append(a); a.click(); a.remove();
+}
+// The provider can switch an account off (non-payment, ending a contract). It only covers the screen: nothing is deleted and the owner can always download their data.
+function showLock() {
+  let st = null; try { st = JSON.parse(store("shopLock") || "null"); } catch {}
+  let box = document.getElementById("lock");
+  if (!st) { if (box) box.remove(); document.body.classList.remove("locked"); return false; }
+  document.body.classList.add("locked");
+  if (!box) { box = el("div", {id: "lock"}); document.body.append(box); }
+  const lg = logoOk(S.shop.brand && S.shop.brand.logo), note = el("p", {class: "mute", text: lockNote});
+  box.replaceChildren(el("div", {class: "lockcard"}, lg ? el("img", {class: "doclogo", src: lg, alt: ""}) : "",
+    el("h1", {text: st.status === "cancelled" ? "Account closed" : "Account paused"}),
+    el("p", {text: st.message || "Your Shop Manager account is switched off right now. Please contact the company that provides your software."}),
+    el("p", {class: "mute", text: "Your customers and jobs are safe on this device. Nothing has been deleted."}),
+    el("div", {class: "actions"}, el("button", {class: "primary", type: "button", text: "Check again", onclick: async () => { note.textContent = "Checking..."; await checkAccount(); if (!document.getElementById("lock")) { lockNote = ""; route(); } else { lockNote = "Still switched off."; showLock(); } }}),
+      el("button", {type: "button", text: "Download my data", onclick: downloadBackup})), note));
+  return true;
+}
+async function checkAccount() {
+  if (vendorOn() && vcode()) {
+    try {
+      const r = await fetch(VENDOR_URL.replace(/\/$/, "") + "/rest/v1/rpc/shop_info", {method: "POST", headers: {apikey: VENDOR_KEY, "Content-Type": "application/json"}, body: JSON.stringify({c: vcode()})});
+      if (r.ok) { const d = await r.json(); if (d && typeof d.locked === "boolean") store("shopLock", d.locked ? JSON.stringify({status: String(d.status || ""), message: String(d.message || "").slice(0, 300)}) : null); }
+    } catch {}
+  }
+  return showLock();
+}
+
 // ---------- customers
 function viewCustomers() {
   const q = el("input", {type: "search", placeholder: "Search name, phone or vehicle"});
@@ -1151,7 +1233,7 @@ function viewHelp() {
     catch (err) { show("Could not send: " + err.message + " Your text is still here. Try again in a minute.", true); }
     btn.disabled = false;
   };
-  view(el("h1", {text: "Help"}), form);
+  view(el("h1", {text: "Help"}), installCard(), form);
 }
 function pingProvider() {
   if (!vendorOn() || !vcode()) return;
@@ -1183,8 +1265,8 @@ function brandingCards() {
     const inc = el("input", {type: "checkbox", checked: !!vcode()});
     out.push(el("div", {class: "card"}, el("h2", {text: "Make a branded copy for a garage"}),
       el("p", {class: "mute", text: "Set the garage's name, phone, labor rate, tax, logo and colors above. Then download a ready-to-go copy with all of it built in. Give that file to the garage."}),
-      vcode() ? el("label", {style: "display:flex;gap:8px;align-items:center;font-weight:500"}, inc, "Include the shop code saved under Support (" + vcode() + ")") : el("p", {class: "mute", text: "Tip: save this garage's shop code under Support first and it can be included, so they never have to type it."}),
-      el("div", {class: "actions"}, el("button", {class: "primary", type: "button", text: "Download branded copy", onclick: () => exportBranded(vcode() && inc.checked)}))));
+      vcode() ? el("label", {style: "display:flex;gap:8px;align-items:center;font-weight:500"}, inc, "Include the shop code saved under Support (" + vcode() + ")") : el("p", {class: "mute", text: "Important: save this garage's shop code under Support first. With the code built in, you can pause this copy from Jarvis. Without it you cannot."}),
+      el("div", {class: "actions"}, el("button", {class: "primary", type: "button", text: "Download branded copy", onclick: () => { if (!(vcode() && inc.checked) && !confirm("This copy will have no shop code, so you will NOT be able to pause it with the kill switch. Make it anyway?")) return; exportBranded(vcode() && inc.checked); }}))));
   }
   return out;
 }
@@ -1227,8 +1309,14 @@ function viewSettings() {
 }
 
 seedBrand();
+showLock();
 route();
 pingProvider();
+checkAccount();
+setInterval(checkAccount, 30 * 60 * 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkAccount(); });
+window.addEventListener("online", checkAccount);
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then(reg => reg.active && reg.active.postMessage({cache: location.pathname})).catch(() => {}));
 </script>
 </body>
 </html>
