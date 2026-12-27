@@ -66,6 +66,7 @@ input[type=text],input:not([type]),input[type=email],input[type=password],textar
 input:focus,textarea:focus,select:focus{outline:none;border-color:var(--c);box-shadow:0 0 14px -4px var(--c)}
 .opt{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:.85rem}
 .opt input{accent-color:var(--c)}
+#ioshelp{margin:0;color:var(--warn,#ffb454);font-size:.72rem;line-height:1.5;text-align:center;max-width:460px;font-family:ui-monospace,Menlo,monospace}
 #hfnote{margin:0;color:var(--mute);font-size:.72rem;line-height:1.5;text-align:center;max-width:460px}
 section#shop,details{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px 14px;backdrop-filter:blur(6px)}
 section#shop::before,details::before{content:"";position:absolute;left:-1px;top:-1px;width:14px;height:14px;border-top:2px solid var(--c);border-left:2px solid var(--c)}
@@ -117,6 +118,7 @@ form input{flex:1;min-width:0}
 <div class="controls"><button id="hf" class="main" type="button">Start hands-free</button><button id="sleep" type="button" disabled>&#9790; Goodnight</button></div>
 <label class="opt"><input type="checkbox" id="needname"> Only answer when I say "Jarvis"</label>
 <p id="hfnote">Hands-free keeps listening while this page is open. Say "Jarvis, goodnight" and he'll ignore everything except "Jarvis, wake up".</p>
+<p id="ioshelp" hidden></p>
 </section>
 <details id="biz" open><summary>My business: money from shops</summary><div id="bizbox"></div></details>
 <details id="alerts"><summary>Phone alerts</summary><div id="alertbox"></div></details>
@@ -231,23 +233,37 @@ function spokenPart(text) {
   return out.trim() + " The rest is on screen, sir.";
 }
 function tidy(text) { return text.replace(/\*\*|__|`/g, "").replace(/^\s{0,3}#{1,6}\s+/gm, "").replace(/^\s*[*-]\s+/gm, "\u2022 ").trim(); }
+const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const STANDALONE = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
 function speak(text) {
   text = tidy(String(text));
   show("jarvis", text);
   hf.lastSpoke = Date.now();
   if (window.speechSynthesis) {
+    if (IOS) { hf.talking = true; hfPause(); }   // iPhone: the microphone must be fully off before the speaker will work, so hold it off until he's done
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(spokenPart(text));
+    u.volume = 1;
     u.voice = pickVoice();
     u.lang = u.voice ? u.voice.lang : "en-GB";
     u.pitch = 0.8;  // a little lower, so it sounds more butler
     u.rate = 0.95;
     speaking = u;
-    u.onstart = () => { if (speaking === u) { orb("speaking"); hfTalk(true); } };
+    let started = false;
+    u.onstart = () => { started = true; if (speaking === u) { orb("speaking"); hfTalk(true); } };
     u.onend = u.onerror = () => { if (speaking === u) { orb(""); hfTalk(false); } };
-    speechSynthesis.speak(u);
+    if (IOS) { setTimeout(() => { if (speaking === u) speechSynthesis.speak(u); }, 300); setTimeout(() => { if (speaking === u && !started) hfTalk(false); }, 4500); }   // if iPhone never starts the speech, don't leave the mic off forever   // iPhone drops speech started right after cancel() or after the mic was on
+    else speechSynthesis.speak(u);
   }
 }
+// iPhone Safari stays silent until a tap has "unlocked" speech, so the first tap anywhere does that quietly.
+let speechUnlocked = false;
+function unlockSpeech() {
+  if (speechUnlocked || !window.speechSynthesis) return;
+  speechUnlocked = true;
+  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch {}
+}
+["pointerdown", "touchend", "click", "keydown"].forEach(ev => addEventListener(ev, unlockSpeech, {capture: true, passive: true}));
 
 function getKey() {
   if (!key) {
@@ -328,7 +344,7 @@ const SRC = window.SpeechRecognition || window.webkitSpeechRecognition;
 const hf = {mode: "off", rec: null, timer: null, fails: 0, started: 0, thinking: false, talking: false, lastSpoke: 0};
 const hfSave = () => { try { localStorage.setItem("jarvisHF", hf.mode); } catch {} };
 const needName = () => $("needname").checked;
-function hfTalk(on) { hf.talking = on; if (on) hfPause(); else hfResume(); paint(); }
+function hfTalk(on) { hf.talking = on; if (on) hfPause(); else hfResume(IOS ? 900 : 450); paint(); }
 function hfPause() { clearTimeout(hf.timer); if (hf.rec) { const r = hf.rec; hf.rec = null; r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch {} } }
 function hfResume(delay = 450) { clearTimeout(hf.timer); if (hf.mode === "off" || hf.talking || hf.thinking) return; hf.timer = setTimeout(hfBegin, delay); }
 function hfBegin() {
@@ -371,6 +387,10 @@ function hfHeard(raw) {
 }
 const askOnce = ask;
 ask = async function (q) { hf.thinking = true; hfPause(); paint(); try { return await askOnce(q); } finally { hf.thinking = false; paint(); if (!hf.talking) hfResume(600); } };
+if (IOS) {
+  const h = $("ioshelp"); h.hidden = false;
+  h.textContent = "iPhone tips: tap anywhere once so I'm allowed to speak. Turn the volume up and make sure the side switch is not on silent. Hands-free listening is unreliable on iPhone, so Tap to talk is the safe way." + (STANDALONE ? " You opened me from the home screen icon; voice listening often only works when I'm opened in Safari." : "");
+}
 $("hf").onclick = () => {
   if (hf.mode === "off") { if (!getKey()) return; hfStart("awake"); speak("Listening, sir."); }
   else if (hf.mode === "awake") { speak("Very good, sir. I've stopped listening."); hfStop(); }
