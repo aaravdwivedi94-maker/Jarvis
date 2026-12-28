@@ -687,6 +687,9 @@ const KB = [
  }
 ];
 const MODEL = "gemini-3.5-flash-lite";
+const GROQ_MODEL = "llama-3.3-70b-versatile";
+const provider = () => store("repairProvider") === "groq" ? "groq" : "google";
+const aiKey = () => store(provider() === "groq" ? "repairKeyGroq" : "repairKey");
 const STATUSES = ["Waiting","Diagnosing","Awaiting approval","In repair","Ready for pickup","Picked up"];
 const SYSTEM = "You are an experienced master automotive technician helping a shop write repair tickets. You give ranked possible causes and concrete bay tests. You never state something as fact that the technician's notes do not say, and you never invent prices.";
 // Filled in by the software's provider. Not secret: this key can only send problem reports.
@@ -766,7 +769,7 @@ function basicTicket(vehicle, notes, name) {
     note: "Basic mode didn't recognise this problem. Premium mode handles any problem."};
   return {mode: "Basic", finding: best.finding, causes: best.causes, labor: best.labor, parts: best.parts, safety: best.safety, matched: bestHits, note: ""};
 }
-async function aiTicket(vehicle, notes, key) {
+async function aiTicket(vehicle, notes, key, prov) {
   const prompt = `Vehicle: ${vehicle}
 Technician notes: ${notes}
 
@@ -776,13 +779,24 @@ Reply with ONLY a JSON object with these keys:
 "estimated_labor_hours": a rough number for diagnosis plus the likely repair,
 "suggested_parts": a list of parts to check or quote,
 "safety_note": a short warning if this could affect brakes, steering, fuel, fire risk or overheating, otherwise "".`;
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-    method: "POST", headers: {"Content-Type": "application/json", "x-goog-api-key": key},
-    body: JSON.stringify({systemInstruction: {parts: [{text: SYSTEM}]}, contents: [{role: "user", parts: [{text: prompt}]}], generationConfig: {responseMimeType: "application/json"}})
-  });
-  const data = await res.json();
-  if (!res.ok) throw Object.assign(new Error((data.error && data.error.message) || "request failed"), {code: res.status});
-  let text = data.candidates[0].content.parts.map(p => p.text || "").join("").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  let text;
+  if (prov === "groq") {
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST", headers: {"Content-Type": "application/json", "Authorization": "Bearer " + key},
+      body: JSON.stringify({model: GROQ_MODEL, temperature: 0.2, response_format: {type: "json_object"}, messages: [{role: "system", content: SYSTEM}, {role: "user", content: prompt}]})
+    });
+    const data = await res.json();
+    if (!res.ok) throw Object.assign(new Error((data.error && data.error.message) || "request failed"), {code: res.status});
+    text = String(data.choices[0].message.content || "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  } else {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+      method: "POST", headers: {"Content-Type": "application/json", "x-goog-api-key": key},
+      body: JSON.stringify({systemInstruction: {parts: [{text: SYSTEM}]}, contents: [{role: "user", parts: [{text: prompt}]}], generationConfig: {responseMimeType: "application/json"}})
+    });
+    const data = await res.json();
+    if (!res.ok) throw Object.assign(new Error((data.error && data.error.message) || "request failed"), {code: res.status});
+    text = data.candidates[0].content.parts.map(p => p.text || "").join("").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  }
   const d = JSON.parse(text);
   const causes = (d.ranked_causes || []).map(c => { const s = String(c.confidence || "Medium"); const n = s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
     return {cause: String(c.cause || "").trim(), confidence: ["High", "Medium", "Low"].includes(n) ? n : "Medium", bay_test: String(c.bay_test || "").trim()}; }).filter(c => c.cause).slice(0, 4);
@@ -1024,10 +1038,10 @@ function viewJob(id) {
     const notes = job.concern || ""; if (!notes.trim()) return toast("Write the concern first.");
     let t;
     if (premium) {
-      const key = store("repairKey");
-      if (!key) return toast("Add your Gemini key in Settings first.");
+      const key = aiKey();
+      if (!key) return toast("Add your AI key in Settings first.");
       diagBtns.forEach(b => b.disabled = true); ticketBox.replaceChildren(el("p", {class: "mute", text: "Thinking..."}));
-      try { t = await aiTicket(v.desc, notes, key); } catch (e) { t = basicTicket(v.desc, notes); t.note = "AI unavailable (" + (e.code ? e.code + ": " : "") + String(e.message).slice(0, 140) + "). Basic matching was used."; }
+      try { t = await aiTicket(v.desc, notes, key, provider()); } catch (e) { t = basicTicket(v.desc, notes); t.note = "AI unavailable (" + (e.code ? e.code + ": " : "") + String(e.message).slice(0, 140) + "). Basic matching was used."; }
       diagBtns.forEach(b => b.disabled = false);
     } else t = basicTicket(v.desc, notes);
     job.ticket = t; logit(job, "Diagnosis helper run (" + t.mode + ")"); upd(); drawTicket();
@@ -1271,7 +1285,7 @@ function brandingCards() {
   return out;
 }
 function viewSettings() {
-  const sh = S.shop, key = store("repairKey");
+  const sh = S.shop, key = aiKey();
   const keyState = el("span", {class: "mute", text: key ? "Key saved on this device" : "No key saved"});
   const importer = el("input", {type: "file", accept: "application/json", onchange: async e => {
     try { const d = JSON.parse(await e.target.files[0].text()); if (!d.shop || !Array.isArray(d.jobs)) throw 0; if (!confirm("Replace everything on this device with the backup?")) return; S = d; save(); toast("Backup restored."); route(); }
@@ -1284,9 +1298,10 @@ function viewSettings() {
       el("label", {}, el("input", {type: "checkbox", checked: sh.taxLabor, onchange: e => { sh.taxLabor = e.target.checked; save(); }}), " Charge tax on labor too (parts are always taxed). Check your state's rules."),
       field("Estimate terms (printed on estimates)", area(sh.terms, x => { sh.terms = x; save(); }))),
     brandingCards(),
-    el("div", {class: "card"}, el("h2", {text: "AI diagnosis (Premium)"}), el("p", {class: "mute", text: "Paste your own Google AI Studio key. It stays in this browser only."}),
-      el("div", {class: "actions"}, el("button", {class: "small", text: "Set Gemini key", onclick: () => { const k = (prompt("Paste your Google AI Studio key") || "").replace(/\s+/g, ""); if (k) { store("repairKey", k); viewSettings(); } }}),
-        key ? el("button", {class: "small", text: "Remove key", onclick: () => { store("repairKey", null); viewSettings(); }}) : "", keyState)),
+    el("div", {class: "card"}, el("h2", {text: "AI diagnosis (Premium)"}), el("p", {class: "mute", text: "Pick an AI service and paste your own free key from it. The key stays in this browser only."}),
+      field("AI service", (() => { const s = el("select", {onchange: e => { store("repairProvider", e.target.value); viewSettings(); }}, el("option", {value: "google", text: "Google Gemini (aistudio.google.com)"}), el("option", {value: "groq", text: "Groq (console.groq.com)"})); s.value = provider(); return s; })()),
+      el("div", {class: "actions"}, el("button", {class: "small", text: provider() === "groq" ? "Set Groq key" : "Set Gemini key", onclick: () => { const k = (prompt(provider() === "groq" ? "Paste your Groq key" : "Paste your Google AI Studio key") || "").replace(/\s+/g, ""); if (k) { store(provider() === "groq" ? "repairKeyGroq" : "repairKey", k); viewSettings(); } }}),
+        key ? el("button", {class: "small", text: "Remove key", onclick: () => { store(provider() === "groq" ? "repairKeyGroq" : "repairKey", null); viewSettings(); }}) : "", keyState)),
     el("div", {class: "card"}, el("h2", {text: "Support"}), el("p", {class: "mute", text: "Your provider gives you a shop code. Enter it so you can report problems from the Help page."}),
       (() => { const st = el("div", {class: "mute", text: vcode() ? "Code saved." : "No code saved."});
         const inp = txt(vcode(), () => {}, {placeholder: "shop-xxxxxxxxxxxxxxxx", autocomplete: "off"});
