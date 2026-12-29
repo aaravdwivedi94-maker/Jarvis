@@ -657,7 +657,11 @@ async function bizInit() { drawBiz(); if (sbReady() && bget("jarvisSbRefresh") &
 
 // Things Jarvis does himself, without asking the AI. Returns true if handled.
 function localCommand(q) {
-  const t = q.toLowerCase().replace(/^jarvis[, ]+/, "").replace(/[.!?]+$/, "").trim();
+  let t = q.toLowerCase().replace(/^jarvis[, ]+/, "").replace(/[.!?]+$/, "").trim();
+  // Polite phrasing is understood too: "can you open spotify for me please", "I want you to launch youtube".
+  t = t.replace(/^(?:(?:hey|ok|okay|so|and|now|uh|um)[, ]+)+/, "").replace(/^jarvis[, ]+/, "")
+       .replace(/^(?:(?:can|could|would|will) you(?: please)?|please|i(?:'d| would) like you to|i want you to|i need you to|i want to|i wanna|let's|let us|go ahead and)[, ]+/, "")
+       .replace(/[, ]+(?:for me|please|now|real quick|quickly|thanks|thank you)$/, "").replace(/[, ]+(?:for me|please)$/, "").trim();
   let m;
   if (killCommand(t)) return true;
   if (/business (?:report|status|update)|how(?:'s| is) (?:the )?business|how much (?:am i|are we) making/.test(t)) { speak(bizSpoken()); return true; }
@@ -667,6 +671,7 @@ function localCommand(q) {
     openMany([{url: base + encodeURIComponent(m[2]), label: m[1] + " for " + m[2]}], m[1] + " for " + m[2]);
     return true;
   }
+  if ((m = t.match(/^(?:play|start|turn on|put on|fire up)\s+(spotify|youtube|netflix|twitch|trebel)$/))) { const o = resolveTarget(m[1]); openMany([o], o.label); return true; }
   if ((m = t.match(/^play (.+?)(?: on (youtube|spotify))?$/))) {
     const sp = m[2] === "spotify";
     openMany([{url: (sp ? "https://open.spotify.com/search/" : "https://www.youtube.com/results?search_query=") + encodeURIComponent(m[1]), label: m[1] + " on " + (sp ? "Spotify" : "YouTube")}], m[1] + " on " + (sp ? "Spotify" : "YouTube"));
@@ -676,7 +681,7 @@ function localCommand(q) {
     openMany([{url: "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(m[1]), label: "directions to " + m[1]}], "directions to " + m[1]);
     return true;
   }
-  if ((m = t.match(/^(?:open|go to|launch|pull up|bring up)\s+(.+)$/))) {
+  if ((m = t.match(/^(?:open|go to|launch|pull up|bring up|fire up|take me to)\s+(.+)$/))) {
     const parts = m[1].split(/\s*,\s*|\s+and\s+/).filter(Boolean), many = parts.map(resolveTarget);
     if (parts.length > 1 && many.every(x => x && !x.guess)) { openMany(many, many.map(x => x.label).join(" and ")); return true; }
     const one = resolveTarget(m[1]);
