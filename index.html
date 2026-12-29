@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jarvis</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#050b17">
+<meta name="theme-color" content="#020816">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Jarvis">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-:root{--c:#4fc3ff;--c2:#7be0ff;--bg:#050b17;--panel:#0a1730cc;--line:#1d3a63;--ink:#d8ecff;--mute:#7f9bbd;--spd:20s}
+:root{--c:#4fc3ff;--c2:#7be0ff;--bg:#020816;--panel:#06142bd9;--line:#16305a;--ink:#d8ecff;--mute:#7f9bbd;--spd:20s}
 body[data-state=off]{--c:#6b7f99;--c2:#9fb3c8;--spd:0s}
 body[data-state=standby]{--c:#3d7bd6;--c2:#6fa3ec;--spd:40s}
 body[data-state=listening]{--c:#4fc3ff;--c2:#9be8ff;--spd:16s}
@@ -22,7 +22,7 @@ body[data-state=speaking]{--c:#7df9ff;--c2:#ffffff;--spd:10s}
 *{box-sizing:border-box}
 html{color-scheme:dark}
 body{margin:0;min-height:100dvh;color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-background:radial-gradient(ellipse at 50% 18%,#0e2a52 0,#07142b 40%,var(--bg) 75%) fixed,var(--bg)}
+background:radial-gradient(ellipse at 50% 16%,#0c2656 0,#06173a 38%,#030c20 68%,var(--bg) 100%) fixed,var(--bg)}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.35;
 background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/44px 44px;
 -webkit-mask:radial-gradient(ellipse at 50% 30%,#000 0,transparent 70%);mask:radial-gradient(ellipse at 50% 30%,#000 0,transparent 70%)}
@@ -35,26 +35,30 @@ main{position:relative;max-width:760px;margin:auto;padding:14px 16px 28px;displa
 .chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .chip{border:1px solid var(--c);color:var(--c2);padding:4px 9px;border-radius:4px;font-size:.72rem;letter-spacing:.14em;background:#06132899;box-shadow:0 0 10px -4px var(--c)}
 .stage{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0 2px}
-#orb{position:relative;width:min(64vw,270px);aspect-ratio:1;margin:6px auto}
-#orb i{position:absolute;border-radius:50%;display:block}
-#orb .ticks{inset:0;background:repeating-conic-gradient(from 0deg,var(--c) 0 .8deg,transparent .8deg 6deg);
--webkit-mask:radial-gradient(circle,transparent 64%,#000 65% 69%,transparent 70%);mask:radial-gradient(circle,transparent 64%,#000 65% 69%,transparent 70%);opacity:.85;animation:spin calc(var(--spd)*1.6) linear infinite}
-#orb .r1{inset:4%;border:2px dashed color-mix(in srgb,var(--c) 55%,transparent);animation:spin var(--spd) linear infinite reverse}
-#orb .r2{inset:14%;border:4px solid transparent;border-top-color:var(--c);border-bottom-color:color-mix(in srgb,var(--c) 35%,transparent);filter:drop-shadow(0 0 8px var(--c));animation:spin calc(var(--spd)*.5) linear infinite}
-#orb .r3{inset:25%;border:1px solid color-mix(in srgb,var(--c) 60%,transparent);box-shadow:inset 0 0 26px -4px var(--c),0 0 26px -8px var(--c)}
-#orb .core{inset:35%;background:radial-gradient(circle,#fff 0,var(--c2) 22%,var(--c) 52%,#06214a 74%,transparent 76%);box-shadow:0 0 46px 6px color-mix(in srgb,var(--c) 70%,transparent);animation:breathe 4s ease-in-out infinite}
-body[data-state=off] #orb .core{box-shadow:0 0 14px 0 var(--c);opacity:.55;animation:none}
-body[data-state=standby] #orb .core{animation:breathe 6s ease-in-out infinite;opacity:.7}
+#orb{position:relative;width:min(70vw,300px);aspect-ratio:1;margin:6px auto;filter:drop-shadow(0 0 22px color-mix(in srgb,var(--c) 55%,transparent))}
+#orb svg{width:100%;height:100%;display:block;overflow:visible}
+#orb g,#orb circle.r3,#orb .halo{transform-box:view-box;transform-origin:50% 50%}
+#orb .ticks{animation:spin calc(var(--spd)*2) linear infinite}
+#orb .r1{animation:spin var(--spd) linear infinite reverse}
+#orb .r2{animation:spin calc(var(--spd)*.6) linear infinite}
+#orb .coils{animation:spin calc(var(--spd)*3) linear infinite reverse;filter:drop-shadow(0 0 3px var(--c))}
+#orb .tri{filter:drop-shadow(0 0 4px var(--c2))}
+#orb .core{filter:drop-shadow(0 0 7px var(--c2));animation:breathe 4s ease-in-out infinite}
+#orb .halo{animation:breathe 5s ease-in-out infinite}
+body[data-state=off] #orb{filter:none}
+body[data-state=off] #orb .core{opacity:.5;animation:none}
+body[data-state=standby] #orb .core{animation:breathe 6s ease-in-out infinite;opacity:.75}
 body[data-state=listening] #orb .core{animation:pulse 1.5s ease-in-out infinite}
 body[data-state=thinking] #orb .core{animation:breathe .9s ease-in-out infinite}
+body[data-state=thinking] #orb .coils{animation-duration:calc(var(--spd)*1.2)}
 body[data-state=speaking] #orb .core{animation:talk .42s ease-in-out infinite alternate}
 body[data-state=speaking] #orb .r3{animation:ripple .9s ease-out infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-@keyframes breathe{50%{transform:scale(1.07)}}
-@keyframes pulse{50%{transform:scale(1.14);box-shadow:0 0 70px 14px color-mix(in srgb,var(--c) 70%,transparent)}}
-@keyframes talk{from{transform:scale(.94)}to{transform:scale(1.16);box-shadow:0 0 80px 18px color-mix(in srgb,var(--c) 80%,transparent)}}
-@keyframes ripple{to{transform:scale(1.35);opacity:0}}
-@media (prefers-reduced-motion:reduce){#orb i{animation:none!important}}
+@keyframes breathe{50%{transform:scale(1.05)}}
+@keyframes pulse{50%{transform:scale(1.1)}}
+@keyframes talk{from{transform:scale(.92)}to{transform:scale(1.12)}}
+@keyframes ripple{to{transform:scale(1.5);opacity:0}}
+@media (prefers-reduced-motion:reduce){#orb *{animation:none!important}}
 .statetext{color:var(--c2);letter-spacing:.2em;font-size:.8rem;text-transform:uppercase;text-align:center;min-height:1.2em}
 .controls{display:flex;gap:10px;width:100%;max-width:460px}
 button,input,textarea,select{font:inherit;color:var(--ink)}
@@ -113,7 +117,28 @@ form input{flex:1;min-width:0}
 <div class="chips"><span id="moneychip" class="chip" hidden></span><span id="statechip" class="chip">OFFLINE</span><span id="clock" class="chip">--:--</span></div>
 </header>
 <section class="stage">
-<div id="orb" aria-hidden="true"><i class="ticks"></i><i class="r1"></i><i class="r2"></i><i class="r3"></i><i class="core"></i></div>
+<div id="orb" aria-hidden="true"><svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<radialGradient id="rg-core"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="var(--c2)"/><stop offset=".7" stop-color="var(--c)"/><stop offset="1" stop-color="#03142e" stop-opacity="0"/></radialGradient>
+<radialGradient id="rg-plate" cx=".5" cy=".42"><stop offset="0" stop-color="#14325f"/><stop offset=".75" stop-color="#071a38"/><stop offset="1" stop-color="#030b1d"/></radialGradient>
+<radialGradient id="rg-halo"><stop offset=".55" stop-color="var(--c)" stop-opacity=".28"/><stop offset="1" stop-color="var(--c)" stop-opacity="0"/></radialGradient>
+<linearGradient id="lg-coil" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c2)" stop-opacity=".95"/><stop offset="1" stop-color="var(--c)" stop-opacity=".35"/></linearGradient>
+</defs>
+<circle class="halo" cx="100" cy="100" r="100" fill="url(#rg-halo)"/>
+<g class="ticks"><circle cx="100" cy="100" r="95" fill="none" stroke="var(--c)" stroke-width="5" stroke-dasharray="1 5.94" opacity=".8"/></g>
+<g class="r1"><circle cx="100" cy="100" r="88" fill="none" stroke="var(--c)" stroke-width="2.4" stroke-dasharray="46 9 12 9" stroke-linecap="round" opacity=".75"/></g>
+<g class="r2"><circle cx="100" cy="100" r="82" fill="none" stroke="var(--c2)" stroke-width="1" stroke-dasharray="3 5" opacity=".6"/><path d="M100 14a86 86 0 0 1 74 43" fill="none" stroke="var(--c2)" stroke-width="3" stroke-linecap="round"/><path d="M100 186a86 86 0 0 1-74-43" fill="none" stroke="var(--c2)" stroke-width="3" stroke-linecap="round"/></g>
+<g class="plate"><circle cx="100" cy="100" r="74" fill="url(#rg-plate)" stroke="var(--c)" stroke-width="2.4"/><circle cx="100" cy="100" r="68" fill="none" stroke="var(--c)" stroke-opacity=".35" stroke-width="1"/><g class="bolts" fill="var(--c2)" opacity=".8"><circle cx="128.32" cy="31.63" r="1.8"/><circle cx="168.37" cy="71.68" r="1.8"/><circle cx="168.37" cy="128.32" r="1.8"/><circle cx="128.32" cy="168.37" r="1.8"/><circle cx="71.68" cy="168.37" r="1.8"/><circle cx="31.63" cy="128.32" r="1.8"/><circle cx="31.63" cy="71.68" r="1.8"/><circle cx="71.68" cy="31.63" r="1.8"/></g></g>
+<g class="coils" fill="url(#lg-coil)" stroke="var(--c2)" stroke-width=".8" stroke-linejoin="round"><path d="M103.35 36.09A64 64 0 0 1 134.86 46.33L124.51 62.26A45 45 0 0 0 102.36 55.06Z"/><path d="M140.28 50.26A64 64 0 0 1 159.75 77.06L142.01 83.87A45 45 0 0 0 128.32 65.03Z"/><path d="M161.82 83.44A64 64 0 0 1 161.82 116.56L143.47 111.65A45 45 0 0 0 143.47 88.35Z"/><path d="M159.75 122.94A64 64 0 0 1 140.28 149.74L128.32 134.97A45 45 0 0 0 142.01 116.13Z"/><path d="M134.86 153.67A64 64 0 0 1 103.35 163.91L102.36 144.94A45 45 0 0 0 124.51 137.74Z"/><path d="M96.65 163.91A64 64 0 0 1 65.14 153.67L75.49 137.74A45 45 0 0 0 97.64 144.94Z"/><path d="M59.72 149.74A64 64 0 0 1 40.25 122.94L57.99 116.13A45 45 0 0 0 71.68 134.97Z"/><path d="M38.18 116.56A64 64 0 0 1 38.18 83.44L56.53 88.35A45 45 0 0 0 56.53 111.65Z"/><path d="M40.25 77.06A64 64 0 0 1 59.72 50.26L71.68 65.03A45 45 0 0 0 57.99 83.87Z"/><path d="M65.14 46.33A64 64 0 0 1 96.65 36.09L97.64 55.06A45 45 0 0 0 75.49 62.26Z"/></g>
+<circle class="r3" cx="100" cy="100" r="40" fill="none" stroke="var(--c2)" stroke-width="2"/>
+<circle cx="100" cy="100" r="37" fill="#03112a" stroke="var(--c)" stroke-opacity=".5" stroke-width="1"/>
+<g class="core">
+<polygon class="tri" points="100.00,129.00 74.89,85.50 125.11,85.50" fill="none" stroke="var(--c2)" stroke-width="2.2" stroke-linejoin="round"/>
+<polygon points="100.00,121.00 81.81,89.50 118.19,89.50" fill="var(--c)" fill-opacity=".25" stroke="var(--c)" stroke-width="1" stroke-linejoin="round"/>
+<circle cx="100" cy="100" r="19" fill="url(#rg-core)"/>
+<circle cx="100" cy="100" r="6" fill="#fff"/>
+</g>
+</svg></div>
 <div id="statetext" class="statetext" aria-live="polite">Standing by</div>
 <div class="controls"><button id="hf" class="main" type="button">Start hands-free</button><button id="sleep" type="button" disabled>&#9790; Goodnight</button></div>
 <label class="opt"><input type="checkbox" id="needname"> Only answer when I say "Jarvis"</label>
