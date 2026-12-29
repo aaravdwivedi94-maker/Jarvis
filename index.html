@@ -124,7 +124,9 @@ form input{flex:1;min-width:0}
 <details id="alerts"><summary>Phone alerts</summary><div id="alertbox"></div></details>
 <details><summary>Brain</summary>
 <select id="brain"><option value="fast">Fast (quickest)</option><option value="smart">Smart (recommended)</option><option value="genius">Genius (thinks hardest)</option></select>
-<p class="bsmall">Smart and Genius use Google's bigger models. If your free key can't use one, I quietly fall back to Fast.</p></details>
+<p class="bsmall">Smart and Genius use Google's bigger models. If your free key can't use one, I quietly fall back to Fast.</p>
+<p class="bsmall"><b>Backup brain (Groq).</b> If Google runs out of free use, I switch to Groq so I keep answering. Get a free key at console.groq.com. It is saved only in this browser. Pictures need Google.</p>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button id="groqset" type="button">Set Groq key</button><button id="groqoff" type="button">Remove Groq key</button><span id="groqstate" class="bsmall"></span></div></details>
 <details><summary>My notebook</summary>
 <textarea id="notes" rows="8" placeholder="About me, my routine, schedule, to-dos, goals. No passwords or bank info. Saved on this device."></textarea></details>
 <details><summary>Voice</summary>
@@ -765,6 +767,41 @@ function trimHistory(h) {
   return h;
 }
 
+// ---------- Backup brain: Groq. Used only when every Google model is unavailable (quota, outage, network).
+const GROQ_MODEL = "llama-3.3-70b-versatile";
+const groqKey = () => bget("jarvisGroqKey");
+function drawGroq() { $("groqstate").textContent = groqKey() ? "Groq key saved. Backup is on." : "No Groq key. Backup is off."; $("groqoff").hidden = !groqKey(); }
+$("groqset").onclick = () => { const k = (prompt("Paste your Groq key. It is saved only in this browser.") || "").replace(/\s+/g, ""); if (k) { bset("jarvisGroqKey", k); drawGroq(); sys("Backup brain (Groq) is on."); } };
+$("groqoff").onclick = () => { bset("jarvisGroqKey", null); drawGroq(); sys("Groq key removed."); };
+drawGroq();
+const lc = s => (s || "").toLowerCase();
+function groqTools() {
+  const conv = x => Array.isArray(x) ? x.map(conv) : (x && typeof x === "object") ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === "type" && typeof v === "string" ? lc(v) : conv(v)])) : x;
+  return TOOLS[0].functionDeclarations.filter(d => d.name !== "make_picture").map(d => ({type: "function", function: {name: d.name, description: d.description, parameters: conv(d.parameters)}}));
+}
+// Should Groq take over after this Google failure?
+const googleDown = e => !e.status || [403, 404, 429, 500, 502, 503, 504].includes(e.status);
+async function askGroq(query) {
+  const msgs = [{role: "system", content: persona() + " NOTE: right now you are running on your backup brain because Google is unavailable. You cannot make pictures this turn; if asked, say so plainly."}];
+  trimHistory(history).forEach(h => { const tx = (h.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join(" ").trim(); if (tx && !(h.parts || []).some(p => p.functionCall || p.functionResponse)) msgs.push({role: h.role === "model" ? "assistant" : "user", content: tx}); });
+  msgs.push({role: "user", content: query});
+  const tools = groqTools();
+  for (let round = 0; round < 6; round++) {
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {method: "POST", headers: {"Content-Type": "application/json", "Authorization": "Bearer " + groqKey()}, body: JSON.stringify({model: GROQ_MODEL, temperature: 0.4, messages: msgs, tools, tool_choice: "auto"})});
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error("Groq said: " + ((d.error && d.error.message) || "HTTP " + res.status));
+    const m = d.choices && d.choices[0] && d.choices[0].message;
+    if (!m) throw new Error("Groq gave no answer");
+    if (!m.tool_calls || !m.tool_calls.length) return String(m.content || "").trim();
+    msgs.push({role: "assistant", content: m.content || null, tool_calls: m.tool_calls});
+    for (const c of m.tool_calls) {
+      let args = {}; try { args = JSON.parse(c.function.arguments || "{}"); } catch {}
+      msgs.push({role: "tool", tool_call_id: c.id, content: String(await runTool(c.function.name, args))});
+    }
+  }
+  return "";
+}
+
 async function ask(query) {
   show("you", query);
   const note = query.match(/^(?:jarvis[, ]+)?(?:please )?(?:remember|note)(?: that)? (.+)/i);
@@ -781,6 +818,7 @@ async function ask(query) {
   const turn = {role: "user", parts: [{text: query}]};
   const sent = picture ? {role: "user", parts: [{text: query}, {inlineData: {mimeType: "image/jpeg", data: picture}}]} : turn;
   const convo = [...history, sent], base = history.length + 1, models = BRAINS[brainName()];
+  let ranTools = false;
   try {
     let final = "", used = models[0];
     for (let round = 0; round < 6 && !final; round++) {
@@ -792,6 +830,7 @@ async function ask(query) {
       const calls = (cand.content.parts || []).filter(p => p.functionCall);
       if (!calls.length) { final = (cand.content.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join("").trim(); break; }
       const out = [];
+      ranTools = true;
       for (const p of calls) out.push({functionResponse: {name: p.functionCall.name, response: {result: await runTool(p.functionCall.name, p.functionCall.args || {})}}});
       convo.push({role: "user", parts: out});
     }
@@ -799,7 +838,16 @@ async function ask(query) {
     if (used !== models[0] && warnedFallback !== models[0]) { warnedFallback = models[0]; sys("The " + brainName() + " brain wasn't available on your key, so I used the fast one."); }
     speak(final || "I got tangled up on that one, sir. Could you ask me once more?");
   } catch (e) {
-    speak("Error: " + e.message);
+    // Google is unavailable: let the Groq backup answer, unless a tool already ran this turn (to avoid doing it twice) or a picture is attached.
+    if (groqKey() && !picture && !ranTools && googleDown(e)) {
+      try {
+        sys("Google isn't available right now, so my backup brain (Groq) is answering.");
+        const final = await askGroq(query);
+        history = trimHistory([...history, turn, {role: "model", parts: [{text: final}]}]);
+        return speak(final || "I got tangled up on that one, sir. Could you ask me once more?");
+      } catch (e2) { return speak("Error: " + e.message + ". The backup also failed: " + e2.message); }
+    }
+    speak("Error: " + e.message + (picture && groqKey() && googleDown(e) ? " (The backup can't read pictures.)" : ""));
   }
 }
 
