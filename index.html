@@ -433,10 +433,32 @@ function resolveTarget(name) {
 
 // Opens a page. Phones only allow a new tab right after a real tap, so when a spoken command is
 // blocked, show a big button to tap instead. That tap always works.
+// Pages Jarvis opened: the browser lets a page close only the tabs it opened itself.
+const opened = [];
+const liveTabs = () => { for (let i = opened.length - 1; i >= 0; i--) if (!opened[i].w || opened[i].w.closed) opened.splice(i, 1); return opened; };
+function closeCommand(t) {
+  let m;
+  if (/^(?:what|which) (?:tabs |pages |sites )?(?:did you|have you) (?:open|opened)(?: for me)?$|^what(?:'s| is) open$/.test(t)) {
+    const l = liveTabs(); speak(l.length ? "I have " + l.length + " open: " + l.map(x => x.label).join(", ") + ", sir." : "I have nothing open at the moment, sir."); return true;
+  }
+  if (/^close (?:all (?:of )?(?:the )?(?:tabs|pages|windows|sites)(?: you(?: have)? opened)?|everything(?: you(?: have)? opened)?|all of (?:them|it))$/.test(t)) {
+    const l = liveTabs().slice(); l.forEach(x => { try { x.w.close(); } catch {} }); opened.length = 0;
+    speak(l.length ? "Closed " + l.length + (l.length === 1 ? " page" : " pages") + ", sir." : "I have nothing open that I can close, sir. I can only close pages I opened."); return true;
+  }
+  if ((m = t.match(/^close (?:that|the last|the latest|this last)(?: tab| page| window| one| site)?$/))) {
+    const lt = liveTabs(), x = lt[lt.length - 1]; if (!x) { speak("I have nothing open that I can close, sir. I can only close pages I opened."); return true; }
+    try { x.w.close(); } catch {} opened.splice(opened.indexOf(x), 1); speak("Closed " + x.label + ", sir."); return true;
+  }
+  if ((m = t.match(/^close (?:the )?(.+?)(?: tab| page| window| site)?$/)) && liveTabs().length) {
+    const q = m[1].replace(/\s+/g, ""), hit = liveTabs().filter(x => x.label.toLowerCase().replace(/\s+/g, "").includes(q) || x.url.toLowerCase().includes(q));
+    if (hit.length) { hit.forEach(x => { try { x.w.close(); } catch {} opened.splice(opened.indexOf(x), 1); }); speak("Closed " + hit.map(x => x.label).join(" and ") + ", sir."); return true; }
+  }
+  return false;
+}
 function openPage(url, label) {
   let w = null;
   try { w = window.open(url, "_blank"); } catch {}
-  if (w) return true;
+  if (w) { opened.push({w, label, url}); return true; }
   const a = document.createElement("a");
   a.href = url; a.target = "_blank"; a.rel = "noopener";
   a.textContent = "Tap to open " + label;
@@ -920,7 +942,7 @@ function localCommand(q) {
        .replace(/[, ]+(?:for me|please|now|real quick|quickly|thanks|thank you)$/, "").replace(/[, ]+(?:for me|please)$/, "").trim();
   let m;
   if (killCommand(t)) return true;
-  if (timerCommand(t) || mathCommand(t) || weatherCommand(t)) return true;
+  if (timerCommand(t) || mathCommand(t) || weatherCommand(t) || closeCommand(t)) return true;
   if (/business (?:report|status|update)|how(?:'s| is) (?:the )?business|how much (?:am i|are we) making/.test(t)) { speak(bizSpoken()); return true; }
   if ((m = t.match(/^(?:search|look up|find) (youtube|google|amazon|maps|spotify|wikipedia|ebay) for (.+)/))) {
     const base = {youtube: "https://www.youtube.com/results?search_query=", google: "https://www.google.com/search?q=", amazon: "https://www.amazon.com/s?k=",
