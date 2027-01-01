@@ -154,14 +154,21 @@ form input{flex:1;min-width:0}
 .wxdays em{display:block;font-style:normal;font-size:1.2rem;margin:2px 0}
 .try{margin:0;padding-left:16px;color:var(--mute);font-size:.8rem;line-height:1.7}
 .try q{color:var(--c2);quotes:none}
+#log{overflow-y:auto}
+#chat{display:flex;flex-direction:column;gap:10px}
+#chat h3{margin:0}
+#chat #log{flex:1 1 auto;min-height:90px;max-height:44vh;padding-right:2px}
+#colL,#colC{display:contents}
 @media (min-width:1000px){
-  main{max-width:1360px;display:grid;grid-template-columns:minmax(260px,1fr) minmax(360px,500px) minmax(260px,1fr);column-gap:20px;align-items:start}
-  main>*{grid-column:2}
+  main{max-width:1560px;display:grid;grid-template-columns:minmax(250px,320px) minmax(340px,1fr) minmax(330px,470px);column-gap:20px;align-items:start}
   main>.hud{grid-column:1/-1}
-  main>#dashL{grid-column:1;grid-row:2/span 12;position:sticky;top:14px}
-  main>#dashR{grid-column:3;grid-row:2/span 12;position:sticky;top:14px}
+  #colL{display:flex;flex-direction:column;gap:12px;grid-column:1;position:sticky;top:14px;max-height:calc(100vh - 28px);overflow-y:auto;scrollbar-width:none}
+  #colC{display:flex;flex-direction:column;gap:14px;grid-column:2}
+  #chat{grid-column:3;position:sticky;top:14px;height:calc(100vh - 100px)}
+  #chat #log{max-height:none}
+  #forget{grid-column:2}
 }
-@media (max-width:999px){main>.hud{order:-4}.stage{order:-3}#dashL{order:-2}#dashR{order:-1}}
+@media (max-width:999px){#orb{width:min(56vw,230px)}#chat #log{max-height:32vh}main>.hud{order:-5}.stage{order:-4}#chat{order:-3}#dashL{order:-2}#dashR{order:-1}}
 #boot{--c:#4fc3ff;--c2:#9be8ff;--spd:20s;position:fixed;inset:0;z-index:999;background:radial-gradient(ellipse at 50% 42%,#0a2150 0,#030a1c 60%,#01040d 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;pointer-events:none;transition:opacity .8s ease}
 #boot.out{opacity:0}
 #boot .bwrap{position:relative;width:min(72vw,310px);aspect-ratio:1;filter:drop-shadow(0 0 24px color-mix(in srgb,var(--c) 55%,transparent))}
@@ -235,7 +242,7 @@ form input{flex:1;min-width:0}
 <div class="brand">J.A.R.V.I.S<small>Just A Rather Very Intelligent System</small></div>
 <div class="chips"><span id="moneychip" class="chip" hidden></span><span id="statechip" class="chip">OFFLINE</span><span id="clock" class="chip">--:--</span></div>
 </header>
-<aside id="dashL" class="dashcol">
+<div id="colL"><aside id="dashL" class="dashcol">
 <div class="card"><h3>Local time</h3><div class="bigclock" id="dclock">--:--</div><div class="dd" id="ddate"></div></div>
 <div class="card"><h3>This device</h3><div id="sysbox"></div></div>
 <div class="card"><h3>Timers</h3><div id="tmrbox"></div></div>
@@ -244,6 +251,8 @@ form input{flex:1;min-width:0}
 <div class="card"><h3>Weather <button id="wxcity" type="button">Change city</button></h3><div id="wxbox">Loading...</div></div>
 <div class="card"><h3>Try saying</h3><ul class="try"><li><q>Set a 10 minute timer</q></li><li><q>What's 15 percent of 80</q></li><li><q>What's the weather</q></li><li><q>Open Spotify</q></li><li><q>Play lofi on YouTube</q></li><li><q>Business report</q></li></ul></div>
 </aside>
+</div>
+<div id="colC">
 <section class="stage">
 <div id="orb" aria-hidden="true"><svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
 <defs>
@@ -293,6 +302,8 @@ form input{flex:1;min-width:0}
 <details><summary>Voice</summary>
 <select id="voice"></select>
 <button id="testvoice" type="button" style="margin-top:8px">Test voice</button></details>
+</div>
+<aside id="chat" class="card"><h3>Conversation</h3>
 <div id="log" aria-live="polite"></div>
 <div id="preview"></div>
 <input type="file" id="pic" accept="image/*" hidden>
@@ -300,6 +311,7 @@ form input{flex:1;min-width:0}
 <form id="form"><input id="text" placeholder="Or type here" autocomplete="off"><button>Send</button></form>
 <div class="row"><button id="picbtn" type="button">&#128247; Image</button><button id="brief" type="button">Brief me</button><button id="talk" type="button">Tap to talk</button></div>
 </div>
+</aside>
 <button id="forget">Remove my key from this device</button>
 </main>
 <script>
@@ -333,7 +345,7 @@ function show(who, text) {
   p.className = who;
   p.textContent = text;
   $("log").append(p);
-  p.scrollIntoView();
+  keepEnd();
 }
 
 let orbState = "";
@@ -515,7 +527,7 @@ function openPage(url, label) {
   a.style.cssText = "display:block;margin:8px 0;padding:16px;border-radius:12px;background:#5ad1ff;color:#06121f;text-align:center;font-weight:700;font-size:1.1rem;text-decoration:none";
   a.onclick = () => setTimeout(() => a.remove(), 400);
   $("log").append(a);
-  a.scrollIntoView({block: "center"});
+  keepEnd();
   return false;
 }
 function openMany(targets, spokenLabel) {
@@ -777,7 +789,7 @@ function killRequest(req) {
   const yes = document.createElement("button"), no = document.createElement("button");
   yes.type = no.type = "button"; yes.textContent = "Confirm pause"; no.textContent = "Cancel";
   yes.onclick = () => killConfirm(); no.onclick = () => { killClear(); speak("Cancelled, sir. Nothing was changed."); };
-  row.append(yes, " ", no); $("log").append(row); row.scrollIntoView(); pendingRow = row;
+  row.append(yes, " ", no); $("log").append(row); keepEnd(); pendingRow = row;
 }
 function killConfirm() { if (!pendingKill) return speak("Nothing is waiting for confirmation, sir."); const r = pendingKill; killClear(); return killDo(r); }
 async function killDo(r) {
@@ -1093,11 +1105,12 @@ async function gemTry(models, body, ms) {
   throw last;
 }
 
-function sys(text) { const p = document.createElement("p"); p.className = "sys"; p.textContent = text; $("log").append(p); p.scrollIntoView(); return p; }
+function keepEnd() { const L = $("log"); L.scrollTop = L.scrollHeight; }
+function sys(text) { const p = document.createElement("p"); p.className = "sys"; p.textContent = text; $("log").append(p); keepEnd(); return p; }
 function showLinks(list) {
   const seen = new Set(), p = document.createElement("p"); p.className = "sys"; p.append("Sources: ");
   list.forEach(l => { if (!/^https:\/\//.test(l.uri) || seen.has(l.uri) || seen.size >= 5) return; seen.add(l.uri); const a = document.createElement("a"); a.href = l.uri; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = (l.title || l.uri).slice(0, 40); p.append(a, " "); });
-  if (seen.size) { $("log").append(p); p.scrollIntoView(); }
+  if (seen.size) { $("log").append(p); keepEnd(); }
 }
 function showImage(inline, prompt) {
   const fig = document.createElement("figure"), img = document.createElement("img"), cap = document.createElement("figcaption");
@@ -1105,7 +1118,7 @@ function showImage(inline, prompt) {
   const url = URL.createObjectURL(new Blob([arr], {type: inline.mimeType || "image/png"}));
   img.src = url; img.alt = prompt.slice(0, 120);
   const a = document.createElement("a"); a.href = url; a.download = "jarvis-picture.png"; a.textContent = "Download";
-  cap.append(prompt.slice(0, 100) + " ", a); fig.append(img, cap); $("log").append(fig); fig.scrollIntoView();
+  cap.append(prompt.slice(0, 100) + " ", a); fig.append(img, cap); $("log").append(fig); keepEnd();
 }
 
 const TOOLS = [{functionDeclarations: [
