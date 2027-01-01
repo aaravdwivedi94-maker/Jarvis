@@ -16,8 +16,8 @@
 :root{--c:#4fc3ff;--c2:#7be0ff;--bg:#020816;--panel:#06142bd9;--line:#16305a;--ink:#d8ecff;--mute:#7f9bbd;--spd:20s}
 body[data-state=off]{--c:#6b7f99;--c2:#9fb3c8;--spd:0s}
 body[data-state=standby]{--c:#3d7bd6;--c2:#6fa3ec;--spd:40s}
-body[data-state=listening]{--c:#4fc3ff;--c2:#9be8ff;--spd:16s}
-body[data-state=thinking]{--c:#ffb84d;--c2:#ffd89a;--spd:3s}
+body[data-state=listening]{--c:#2fd8e6;--c2:#a6fbff;--spd:16s}
+body[data-state=thinking]{--c:#9b6bff;--c2:#d3bdff;--spd:3s}
 body[data-state=speaking]{--c:#7df9ff;--c2:#ffffff;--spd:10s}
 *{box-sizing:border-box}
 html{color-scheme:dark}
@@ -39,6 +39,10 @@ main{position:relative;max-width:760px;margin:auto;padding:14px 16px 28px;displa
 #orb svg{width:100%;height:100%;display:block;overflow:visible}
 #orb g,#orb circle.r3,#orb .halo{transform-box:view-box;transform-origin:50% 50%}
 #orb .sweep{position:absolute;inset:2%;border-radius:50%;pointer-events:none;background:conic-gradient(from 0deg,transparent 0 290deg,color-mix(in srgb,var(--c) 55%,transparent) 360deg);-webkit-mask:radial-gradient(circle,transparent 74.5%,#000 75.5%,#000 100%);mask:radial-gradient(circle,transparent 74.5%,#000 75.5%,#000 100%);animation:spin calc(var(--spd)*.22) linear infinite}
+#globe{position:absolute;left:12%;top:12%;width:76%;height:76%;border-radius:50%;filter:drop-shadow(0 0 14px color-mix(in srgb,var(--c) 70%,transparent))}
+.orbtext{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center}
+.orbtext b{font-weight:300;font-size:clamp(1.2rem,5.2vw,1.9rem);letter-spacing:.42em;margin-right:-.42em;color:#eaffff;text-shadow:0 0 14px var(--c),0 0 32px var(--c)}
+.orbtext span{margin-top:6px;font-size:.62rem;letter-spacing:.22em;text-transform:uppercase;color:var(--c2);text-shadow:0 0 8px var(--c)}
 #orb .ticks{animation:spin calc(var(--spd)*2) linear infinite}
 #orb .ticks2{animation:spin calc(var(--spd)*1.3) linear infinite reverse}
 #orb .r1{animation:spin var(--spd) linear infinite reverse}
@@ -157,7 +161,7 @@ form input{flex:1;min-width:0}
   main>#dashL{grid-column:1;grid-row:2/span 12;position:sticky;top:14px}
   main>#dashR{grid-column:3;grid-row:2/span 12;position:sticky;top:14px}
 }
-@media (max-width:999px){#dashL,#dashR{order:2}.stage{order:1}}
+@media (max-width:999px){main>.hud{order:-4}.stage{order:-3}#dashL{order:-2}#dashR{order:-1}}
 #boot{position:fixed;inset:0;z-index:999;background:radial-gradient(ellipse at 50% 45%,#0a2150 0,#030a1c 60%,#01040d 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;pointer-events:none;transition:opacity .7s ease}
 #boot.out{opacity:0}
 #boot svg{width:min(62vw,280px);height:auto;overflow:visible;filter:drop-shadow(0 0 18px #3fb6ff)}
@@ -210,21 +214,7 @@ form input{flex:1;min-width:0}
 <g class="ticks2"><circle cx="100" cy="100" r="91" fill="none" stroke="var(--c2)" stroke-width="2.5" stroke-dasharray="14 3 3 3 1 3 6 3" opacity=".7"/></g>
 <g class="r1"><circle cx="100" cy="100" r="86.5" fill="none" stroke="var(--c)" stroke-width="1" opacity=".6"/><circle cx="100" cy="100" r="86.5" fill="none" stroke="var(--c2)" stroke-width="3" stroke-dasharray="30 24" stroke-linecap="round" opacity=".9"/></g>
 <g class="r2"><path d="M59.50 29.85A81 81 0 0 1 140.50 29.85" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M140.50 170.15A81 81 0 0 1 59.50 170.15" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M170.15 59.50A81 81 0 0 1 170.15 140.50" fill="none" stroke="var(--c2)" stroke-width="1.4" stroke-linecap="round"/><path d="M29.85 140.50A81 81 0 0 1 29.85 59.50" fill="none" stroke="var(--c2)" stroke-width="1.4" stroke-linecap="round"/></g>
-<g class="plate"><circle cx="100" cy="100" r="76" fill="url(#rg-plate)" stroke="url(#lg-bevel)" stroke-width="3.4"/><circle cx="100" cy="100" r="70" fill="none" stroke="var(--c)" stroke-opacity=".4" stroke-width="1"/><g fill="var(--c2)" opacity=".85"><circle cx="127.17" cy="34.40" r="2.2"/><circle cx="165.60" cy="72.83" r="2.2"/><circle cx="165.60" cy="127.17" r="2.2"/><circle cx="127.17" cy="165.60" r="2.2"/><circle cx="72.83" cy="165.60" r="2.2"/><circle cx="34.40" cy="127.17" r="2.2"/><circle cx="34.40" cy="72.83" r="2.2"/><circle cx="72.83" cy="34.40" r="2.2"/></g></g>
-<g class="coils"><g fill="url(#lg-coil)" stroke="#fff" stroke-opacity=".55" stroke-width=".7" stroke-linejoin="round"><path d="M103.40 35.09A65 65 0 0 1 135.40 45.49L124.51 62.26A45 45 0 0 0 102.36 55.06Z"/><path d="M140.91 49.49A65 65 0 0 1 160.68 76.71L142.01 83.87A45 45 0 0 0 128.32 65.03Z"/><path d="M162.79 83.18A65 65 0 0 1 162.79 116.82L143.47 111.65A45 45 0 0 0 143.47 88.35Z"/><path d="M160.68 123.29A65 65 0 0 1 140.91 150.51L128.32 134.97A45 45 0 0 0 142.01 116.13Z"/><path d="M135.40 154.51A65 65 0 0 1 103.40 164.91L102.36 144.94A45 45 0 0 0 124.51 137.74Z"/><path d="M96.60 164.91A65 65 0 0 1 64.60 154.51L75.49 137.74A45 45 0 0 0 97.64 144.94Z"/><path d="M59.09 150.51A65 65 0 0 1 39.32 123.29L57.99 116.13A45 45 0 0 0 71.68 134.97Z"/><path d="M37.21 116.82A65 65 0 0 1 37.21 83.18L56.53 88.35A45 45 0 0 0 56.53 111.65Z"/><path d="M39.32 76.71A65 65 0 0 1 59.09 49.49L71.68 65.03A45 45 0 0 0 57.99 83.87Z"/><path d="M64.60 45.49A65 65 0 0 1 96.60 35.09L97.64 55.06A45 45 0 0 0 75.49 62.26Z"/></g><g class="fil" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M107.65 45.54A55 55 0 0 1 125.82 51.44"/><path d="M138.21 60.44A55 55 0 0 1 149.43 75.89"/><path d="M154.16 90.45A55 55 0 0 1 154.16 109.55"/><path d="M149.43 124.11A55 55 0 0 1 138.21 139.56"/><path d="M125.82 148.56A55 55 0 0 1 107.65 154.46"/><path d="M92.35 154.46A55 55 0 0 1 74.18 148.56"/><path d="M61.79 139.56A55 55 0 0 1 50.57 124.11"/><path d="M45.84 109.55A55 55 0 0 1 45.84 90.45"/><path d="M50.57 75.89A55 55 0 0 1 61.79 60.44"/><path d="M74.18 51.44A55 55 0 0 1 92.35 45.54"/></g></g>
-<g class="rim"><circle cx="100" cy="100" r="41.5" fill="none" stroke="url(#lg-bevel)" stroke-width="3"/><circle class="r3" cx="100" cy="100" r="38" fill="none" stroke="var(--c2)" stroke-width="1.5"/></g>
-<circle cx="100" cy="100" r="37" fill="#020f26"/>
-<g class="emit"><circle cx="100" cy="100" r="24" fill="none" stroke="var(--c2)" stroke-width="1.5"/></g>
-<g class="emit e2"><circle cx="100" cy="100" r="24" fill="none" stroke="var(--c2)" stroke-width="1"/></g>
-<g class="rays" stroke="url(#lg-ray)" stroke-width="1.6" stroke-linecap="round"><path d="M100 100L100.00 64.00" /><path d="M100 100L118.00 68.82" /><path d="M100 100L131.18 82.00" /><path d="M100 100L136.00 100.00" /><path d="M100 100L131.18 118.00" /><path d="M100 100L118.00 131.18" /><path d="M100 100L100.00 136.00" /><path d="M100 100L82.00 131.18" /><path d="M100 100L68.82 118.00" /><path d="M100 100L64.00 100.00" /><path d="M100 100L68.82 82.00" /><path d="M100 100L82.00 68.82" /></g>
-<g class="orbit"><circle cx="100" cy="68" r="2.4" fill="#fff"/><circle cx="100" cy="132" r="1.8" fill="var(--c2)"/><circle cx="68" cy="100" r="1.4" fill="var(--c2)"/></g>
-<g class="core">
-<polygon class="tri" points="100.00,129.00 74.89,85.50 125.11,85.50" fill="var(--c)" fill-opacity=".18" stroke="var(--c2)" stroke-width="2.2" stroke-linejoin="round"/>
-<polygon points="100.00,120.00 82.68,90.00 117.32,90.00" fill="var(--c)" fill-opacity=".3" stroke="#fff" stroke-opacity=".8" stroke-width="1" stroke-linejoin="round"/>
-<circle cx="100" cy="100" r="17" fill="url(#rg-core)"/>
-<circle cx="100" cy="100" r="6.5" fill="#fff"/>
-</g>
-</svg><i class="sweep"></i></div>
+</svg><i class="sweep"></i><canvas id="globe"></canvas><div class="orbtext"><b>JARVIS</b><span id="orbstate">Standby</span></div></div>
 <div id="statetext" class="statetext" aria-live="polite">Standing by</div>
 <div class="controls"><button id="hf" class="main" type="button">Start hands-free</button><button id="sleep" type="button" disabled>&#9790; Goodnight</button></div>
 <label class="opt"><input type="checkbox" id="needname"> Only answer when I say "Jarvis"</label>
@@ -919,7 +909,7 @@ function drawSys() {
   rows.forEach(([n, p, tx]) => { const r = document.createElement("div"); r.className = "meter"; const a = document.createElement("span"), i = document.createElement("i"), b = document.createElement("b"), c = document.createElement("span"); a.textContent = n; b.style.width = p + "%"; i.append(b); c.textContent = tx; r.append(a, i, c); box.append(r); });
 }
 try { navigator.getBattery && navigator.getBattery().then(b => { window.__bat = b; b.addEventListener("levelchange", drawSys); b.addEventListener("chargingchange", drawSys); drawSys(); }); } catch {}
-function drawClock() { const d = new Date(); $("dclock").innerHTML = ""; $("dclock").append(d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})); const s = document.createElement("small"); s.textContent = String(d.getSeconds()).padStart(2, "0"); $("dclock").append(s); $("ddate").textContent = d.toLocaleDateString([], {weekday: "long", month: "long", day: "numeric", year: "numeric"}); }
+function drawClock() { const d = new Date(); $("dclock").innerHTML = ""; const tp = d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}).split(" "); $("dclock").append(tp[0]); const s = document.createElement("small"); s.textContent = ":" + String(d.getSeconds()).padStart(2, "0") + (tp[1] ? " " + tp[1] : ""); $("dclock").append(s); $("ddate").textContent = d.toLocaleDateString([], {weekday: "long", month: "long", day: "numeric", year: "numeric"}); }
 drawClock(); drawSys(); drawTimers(); refreshWeather();
 setInterval(drawClock, 1000); setInterval(drawSys, 5000); setInterval(refreshWeather, 20 * 60000);
 window.addEventListener("online", drawSys); window.addEventListener("offline", drawSys);
@@ -931,6 +921,44 @@ window.addEventListener("online", drawSys); window.addEventListener("offline", d
   let gone = false; const end = () => { if (gone) return; gone = true; b.classList.add("out"); setTimeout(() => b.remove(), 800); };
   setTimeout(end, 3200);
   ["pointerdown", "keydown"].forEach(ev => addEventListener(ev, end, {once: true, capture: true}));
+})();
+
+// ---------- Holographic globe (land drawn from a tiny built-in world map; nothing is downloaded)
+(() => {
+  const cv = $("globe"); if (!cv) return;
+  const ctx = cv.getContext("2d"), B = atob("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAfAP8HAAAAAAAAAAAAAAAAAAAAAADo//z//wcAAAAAAAACAAAAAAAAAAAAhvvw//8PAPABAAAAwAMAAAAAAAAAwADkw////wEABAAAAABgAAAAAAAAAADAUT8A/v8PAAAAAAwA/j8AuAEAAAAAcBHtDcD/fwAAAAAwAPz/fwMAABCAAQD5w/wD8P8FAAAcAIL7//9//xOAAP/ff0668QD/HwAA+A8At///////v3/w/////x8++B8AAOD/1//7////////jP////+/+AE/gAcAn9f//////////w/w/////wEs4AEAAHz+////////////gL////8HeAAcAADg5///////////9ADgAf7/f4AnAAAAAH78////////H0QAAAiA//8f8AcAAIBB4////////38ADwAQAOD//5//AQAAHAT/////////A3AAAAAA/v//+T8AAGDz//////////8DAQAAAMD/////AwAAsP//////////LwAAAAAA6P///2IAAAD+//////////8CAAAAAAD///8/CAAA4P//////////JwAAAAAA8P///wYAAAD+/unz/////z8AAAAAAAD///8HAAAA/pgPPP//////MQAAAAAA8P//PwAAAMBD9v7n/////wcBAAAAAAD///8AAAAAPkD7f/7///8hEAAAAAAA4P//DwAAAIDhAv/n////f8YAAAAAAAD8//8AAAAA+AdE//////8jDwAAAAAAgP//AwAAAMD/APD/////PxgAAAAAAADw/x8AAAAA/n/v//////8HAAAAAAAAAPwDAgAAAOD////7////fwAAAAAAAACgHyAAAACA//9/f/7///8DAAAAAAAAAPQBAAAAAPj//+cv+P//PwAAAAAAAAAAHjAAAADA/////g/+//8EAAAAAAAAAOBhCAAAAP7//99/4D//AAAAAAAAAAAAPAMEAADA////+Qf84BcAAAAAAAAAAAA/AAAAAPz//58fgAf+QAAAAAAAAAAAAA8AAADg////ewA4gA8EAAAAAAAAAADAAAAAAPz//38BgAP4QQAAAAAAAAAAAAgPAADA////zwAwgAwQAAAAAAAAAAAA9Q8AAPj///8HAAVIAAAAAAAAAAAAAID/AQAA////fwBAAAAQAAAAAAAAAAAA+P8AAGDh//8DAAA0GAAAAAAAAAAAAID/HwAAAPj/HwAAgMIBAAAAAAAAAAAA/P8BAACA//8AAAAYXgAAAAAAAAAAAMD/fwAAAPz/BwAAAOOBAQAAAAAAAAAA/P8/AACA/z8AAABgbtQBAAAAAAAAAOD//w8AAPD/AwAAAAQIeAAAAAAAAAAA/P//AQAA/z8AAACAA4APAQAAAAAAAID//w8AAPD/AwAAAAARsEAAAAAAAAAA+P9/AAAA/j8AAAAAAAAAAAAAAAAAAAD//wcAAPD/QwAAAACAIwAAAAAAAAAA8P9/AAAA/z8EAAAAAD8GIAAAAAAAAAD8/wMAAPD/cQAAAAD4ZwAAAAAAAAAAgP8/AAAA/w8HAAAAgP8HAAAAAAAAAAD4/wMAAOD/MAAAAAD//wEBAAAAAAAAgP8PAAAA/g8DAAAA+P8fAAAAAAAAAAD4PwAAAOB/EAAAAID//wMAAAAAAAAAgP8DAAAA/AMAAAAA+P9/AAAAAAAAAAD8HwAAAMA/AAAAAID//wcAAAAAAAAAwP8BAAAA+AEAAAAA8P9/AAAAAAAAAAD8DwAAAIAPAAAAAAAP/gMAAAAAAAAAwB8AAAAAAAAAAAAAEIAfAAEAAAAAAAD+AwAAAAAAAAAAAAAA8AEgAAAAAAAA4AcAAAAAAAAAAAAAAAAAAAYAAAAAAABeAAAAAAAAAAAAAAAAwAAwAAAAAAAAwAMAAAAAAAAAAAAAAAAIgAEAAAAAAAAeAAAAAAAAAAAAAAAAAAAMAAAAAAAA4AEAAAAAAAAAAAAAAAAAAAAAAAAAAAAPAAAAAAAAAAABAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAAAAB4AEDwn/8HAAAAAAAAAAAwAAAAAACA/P/h/////w8AAAAAAAAAwAcAAAD4////z///////PwAAAAAAHALwAACA//////////////8HAADw/y///wMAAP7/////////////HwAA+P///38AAID///////////////8AAPL/////BwAO////////////////DwAA8P////8HEPD//////////////z8AAOD/////////////////////////H/AfwP//////////////////////////////////////////////////////////////////////////////////////"), MW = 180, MH = 90;
+  const land = (lat, lon) => { const x = Math.min(MW - 1, Math.floor((lon + 180) / 2)), y = Math.min(MH - 1, Math.floor((90 - lat) / 2)), i = y * MW + x; return (B.charCodeAt(i >> 3) >> (i & 7)) & 1; };
+  const dots = [];
+  for (let lat = -88; lat <= 88; lat += 3.2) { const n = Math.max(1, Math.round(118 * Math.cos(lat * Math.PI / 180))); for (let k = 0; k < n; k++) { const lon = -180 + (k + (Math.round((lat + 88) / 3.2) % 2) * 0.5) * 360 / n, la = lat * Math.PI / 180, lo = lon * Math.PI / 180; dots.push([Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo), land(lat, lon)]); } }
+  const SPEED = {off: 0, standby: 0.05, listening: 0.12, thinking: 0.55, speaking: 0.26}, LABEL = {off: "Microphone off", standby: "Standby", listening: "Listening", thinking: "Thinking", speaking: "Speaking"};
+  const rgb = h => { h = (h || "").trim(); if (h[0] === "#") { if (h.length === 4) h = "#" + [...h.slice(1)].map(c => c + c).join(""); return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); } return [79, 195, 255]; };
+  let yaw = 0, last = 0, col = [79, 195, 255], col2 = [123, 224, 255], n = 0, size = 0;
+  const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  function fit() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), s = Math.max(60, Math.round(r.width * d)); if (s !== size) { size = s; cv.width = cv.height = s; } }
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    if (document.hidden || ts - last < 33) return;
+    const dt = Math.min(0.2, (ts - last) / 1000); last = ts;
+    const st = document.body.dataset.state || "standby";
+    if (!(n++ % 10)) { const cs = getComputedStyle(document.body); col = rgb(cs.getPropertyValue("--c")); col2 = rgb(cs.getPropertyValue("--c2")); const lb = LABEL[st] || "Standby", el = $("orbstate"); if (el && el.textContent !== lb) el.textContent = lb; }
+    if (!still) yaw += (SPEED[st] ?? 0.05) * dt;
+    fit(); const S = size, R = S / 2 - 3, cx = S / 2, cy = S / 2, cY = Math.cos(yaw), sY = Math.sin(yaw), T = 0.42, cT = Math.cos(T), sT = Math.sin(T);
+    const c = a => "rgba(" + col[0] + "," + col[1] + "," + col[2] + "," + a + ")", c2 = a => "rgba(" + col2[0] + "," + col2[1] + "," + col2[2] + "," + a + ")";
+    ctx.clearRect(0, 0, S, S);
+    let g = ctx.createRadialGradient(cx - R * 0.25, cy - R * 0.3, R * 0.1, cx, cy, R);
+    g.addColorStop(0, c(0.30)); g.addColorStop(0.7, c(0.10)); g.addColorStop(1, c(0.30)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+    for (const d of dots) {
+      const x1 = d[0] * cY + d[2] * sY, z1 = -d[0] * sY + d[2] * cY, y2 = d[1] * cT - z1 * sT, z2 = d[1] * sT + z1 * cT;
+      if (z2 < 0) continue;
+      const px = cx + x1 * R, py = cy - y2 * R;
+      if (d[3]) { ctx.fillStyle = c2(0.25 + 0.75 * z2); ctx.beginPath(); ctx.arc(px, py, (0.7 + 0.9 * z2) * S / 300, 0, 7); ctx.fill(); }
+      else { ctx.fillStyle = c(0.10 + 0.22 * z2); ctx.fillRect(px - 0.6, py - 0.6, 1.2, 1.2); }
+    }
+    g = ctx.createRadialGradient(cx, cy, R * 0.82, cx, cy, R); g.addColorStop(0, c(0)); g.addColorStop(1, c(0.55)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+    ctx.strokeStyle = c2(0.9); ctx.lineWidth = Math.max(1.5, S / 150); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
+    ctx.strokeStyle = c(0.35); ctx.lineWidth = 1; for (const k of [-0.5, 0, 0.5]) { ctx.beginPath(); ctx.ellipse(cx, cy - k * R * cT * 0.9, R * Math.sqrt(1 - k * k), R * Math.sqrt(1 - k * k) * sT, 0, 0, 7); ctx.stroke(); }
+  }
+  requestAnimationFrame(frame);
 })();
 
 // Things Jarvis does himself, without asking the AI. Returns true if handled.
